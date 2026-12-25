@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Labyrinthspiel</title>
+<meta name="claude:search" content="Kugellabyrinth fürs Handy: Man kippt das Telefon und rollt eine Stahlkugel durch 30 Labyrinthe zum Ziel, ohne in eines der Löcher zu fallen. Ohne Sensoren steuert man mit Finger oder Pfeiltasten. Kräftige Farben, plastische Wände. Auch: Tilt Maze, Geschicklichkeitsspiel.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Labyrinth"><meta name="theme-color" content="#1b1464">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:dark;--bg:#1b1464;--acc:#ffd23f}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:#fff;font:600 16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .5s}
+button,select{font:inherit;color:inherit;border:0;cursor:pointer;min-height:48px;border-radius:16px;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;flex:none}
+.bar b{font-size:20px;font-variant-numeric:tabular-nums}.bar span{opacity:.85}
+#area{flex:1;min-height:0;position:relative;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar button{flex:1;background:#ffffff24}
+#ov{position:fixed;inset:0;background:#0d0838cc;display:grid;place-items:center;padding:20px;overflow:auto}#ov[hidden]{display:none}
+.card{width:100%;max-width:400px;display:grid;gap:14px;text-align:center}
+h1{font-size:clamp(38px,11vw,54px);line-height:1;margin:0;font-weight:800}p{margin:0;font-weight:500}
+.go{background:var(--acc);color:#1d1440;font-size:20px;font-weight:800;min-height:60px}.sec{background:#ffffff24}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.lv button{background:#ffffff24;padding:0;line-height:1.15;min-height:56px}.lv small{display:block;font-size:13px;font-weight:500}.lv .d{background:var(--acc);color:#1d1440}.lv :disabled{opacity:.3}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px}select{background:#342b86;padding:0 12px}
+@media (prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+</head>
+<body>
+<div class="bar"><b id="lvl">Level 1</b><span id="falls">0 Stürze</span><b id="time">0,0 s</b></div>
+<div id="area"><canvas id="c" aria-label="Spielfeld"></canvas></div>
+<div class="bar"><button id="cal">Neu ausrichten</button><button id="menu">Pause</button></div>
+<div id="ov"><div class="card" id="card"></div></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const N=30,BR=.19,HR=.2,DR=.29,TH=.12;
+/* Farben je fünf Level: Rand, Boden, Boden 2, Wandseite, Wand, Akzent */
+const PAL=[['#1b1464','#3d5afe','#3450ec','#c2185b','#ff5c8d','#ffd23f'],['#5c1130','#ff7043','#f7633a','#4a148c','#8e4ae0','#ffe14d'],['#063b3f','#12a594','#0f9a89','#b34700','#ff9f2e','#fff176'],['#33105c','#a24be0','#9742d6','#00695c','#2fe0c0','#ffd23f'],['#0b2a55','#f2f6ff','#e6edfc','#0d3fa8','#2f7bff','#ff4d5e'],['#1a1a22','#3a3b4a','#353644','#b3123a','#ff4668','#5df0ff']];
+let P=PAL[0];
+const store={get(){try{return JSON.parse(localStorage.getItem('labyrinthspiel'))||{}}catch{return{}}},set(){try{localStorage.setItem('labyrinthspiel',JSON.stringify(sv))}catch{}}};
+let sv=Object.assign({best:{},open:1,last:1,sens:1,snd:1},store.get());
+let L,lev=1,ball,falls=0,t=0,state='menu',anim=0,cp=false,trail=[];
+let tilt={x:0,y:0},raw=null,zero=null,mode='touch',keys={},stick=null;
+
+/* Level: Labyrinth aus fester Zufallszahl, dadurch auf jedem Gerät gleich */
+const rnd=a=>()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+function make(n){
+  const r=rnd(n*7919+17),W=Math.min(7,4+Math.floor((n+1)/5)),H=Math.min(11,6+Math.floor((n+1)/5)),id=(x,y)=>y*W+x,D=[[1,0],[0,1],[-1,0],[0,-1]];
+  const con=Array.from({length:W*H},()=>new Set),seen=new Set([0]),st=[[0,0]];
+  while(st.length){const[x,y]=st[st.length-1],o=D.map(d=>[x+d[0],y+d[1]]).filter(q=>q[0]>=0&&q[1]>=0&&q[0]<W&&q[1]<H&&!seen.has(id(...q)));if(!o.length){st.pop();continue}const q=o[r()*o.length|0];con[id(x,y)].add(id(...q));con[id(...q)].add(id(x,y));seen.add(id(...q));st.push(q)}
+  for(let i=0;i<Math.floor(n/6);i++){const x=r()*(W-1)|0,y=r()*H|0;con[id(x,y)].add(id(x+1,y));con[id(x+1,y)].add(id(x,y))}
+  const prev=[-1],q=[0];prev[0]=-1;const dist={0:0};for(const a of q)for(const b of con[a])if(!(b in dist)){dist[b]=dist[a]+1;prev[b]=a;q.push(b)}
+  const goal=q[q.length-1],path=[];for(let a=goal;a!=-1;a=prev[a])path.unshift(a);
+  const mid=path.length>13?path[path.length>>1]:-1,xy=a=>({x:a%W+.5,y:(a/W|0)+.5}),holes=[],near=new Set([0,goal,mid,path[1]]);
+  const dens=Math.min(.75,.22+n*.02);
+  for(let a=0;a<W*H;a++){if(near.has(a))continue;const c=xy(a);if(con[a].size==1){if(r()<dens+.25)holes.push({...c,r:DR})}else if(r()<dens)holes.push({x:c.x+(r()<.5?-.25:.25),y:c.y+(r()<.5?-.25:.25),r:HR})}
+  /* Wände zu langen Stücken verbinden, damit die Kugel nirgends hängen bleibt */
+  const walls=[],h=TH/2;
+  for(let y=0;y<=H;y++){let s=-1;for(let x=0;x<=W;x++){const w=x<W&&(y==0||y==H||!con[id(x,y-1)].has(id(x,y)));if(w&&s<0)s=x;if(!w&&s>=0){walls.push([s-h,y-h,x+h,y+h]);s=-1}}}
+  for(let x=0;x<=W;x++){let s=-1;for(let y=0;y<=H;y++){const w=y<H&&(x==0||x==W||!con[id(x-1,y)].has(id(x,y)));if(w&&s<0)s=y;if(!w&&s>=0){walls.push([x-h,s-h,x+h,y+h]);s=-1}}}
+  return{n,W,H,walls,holes,path:path.map(xy),start:xy(0),goal:xy(goal),mid:mid<0?null:xy(mid)};
+}
+const put=()=>{const s=cp?L.mid:L.start;ball={x:s.x,y:s.y,vx:0,vy:0,rx:0,ry:0};trail=[]};
+function load(n){lev=n;L=make(n);P=PAL[Math.floor((n-1)/5)%PAL.length];falls=0;t=0;cp=false;put();sv.last=n;store.set();document.body.style.background=P[0];document.documentElement.style.setProperty('--acc',P[5]);$('lvl').textContent='Level '+n;hud();build()}
+const fmt=s=>s.toFixed(1).replace('.',',')+' s';
+const hud=()=>{$('time').textContent=fmt(t);$('falls').textContent=falls+(falls==1?' Sturz':' Stürze')};
+
+/* Physik in Kästchen pro Sekunde, feste kleine Schritte */
+const G=()=>[11,16,23][sv.sens];
+function step(d){
+  const b=ball;b.vx+=tilt.x*G()*d;b.vy+=tilt.y*G()*d;const f=Math.exp(-.8*d);b.vx*=f;b.vy*=f;b.x+=b.vx*d;b.y+=b.vy*d;b.rx+=b.vx*d;b.ry+=b.vy*d;
+  for(const w of L.walls){const nx=Math.max(w[0],Math.min(b.x,w[2])),ny=Math.max(w[1],Math.min(b.y,w[3]));let dx=b.x-nx,dy=b.y-ny,q=dx*dx+dy*dy;if(q>=BR*BR||!q)continue;q=Math.sqrt(q);dx/=q;dy/=q;b.x=nx+dx*BR;b.y=ny+dy*BR;const v=b.vx*dx+b.vy*dy;if(v<0){b.vx-=1.32*v*dx;b.vy-=1.32*v*dy;if(v<-.9)hit(-v)}}
+  for(const h of L.holes)if(Math.hypot(b.x-h.x,b.y-h.y)<h.r){state='fall';anim=0;b.h=h;falls++;hud();tone(320,70,.45,.25);navigator.vibrate?.(120);return}
+  if(L.mid&&!cp&&Math.hypot(b.x-L.mid.x,b.y-L.mid.y)<.3){cp=true;tone(660,880,.18,.15)}
+  if(Math.hypot(b.x-L.goal.x,b.y-L.goal.y)<.2){state='win';anim=0;[523,659,784,1047].forEach((q,i)=>setTimeout(()=>tone(q,q,.22,.16),i*95))}
+}
+/* Ton */
+let ac,roll,lastHit=0;
+const audio=()=>{try{ac??=new(window.AudioContext||webkitAudioContext);ac.resume();if(!roll){const n=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),a=n.getChannelData(0);for(let i=0,v=0;i<a.length;i++)a[i]=v=v*.93+(Math.random()*2-1)*.07;const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=n;s.loop=true;f.type='bandpass';f.frequency.value=260;roll=ac.createGain();roll.gain.value=0;s.connect(f).connect(roll).connect(ac.destination);s.start()}}catch{}};
+const tone=(a,b,d,v,ty='sine')=>{if(!ac||!sv.snd)return;const o=ac.createOscillator(),e=ac.createGain(),n=ac.currentTime;o.type=ty;o.frequency.setValueAtTime(a,n);o.frequency.exponentialRampToValueAtTime(b,n+d);e.gain.setValueAtTime(v,n);e.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(e).connect(ac.destination);o.start();o.stop(n+d)};
+const hit=v=>{const n=performance.now();if(n-lastHit<70)return;lastHit=n;tone(1500,500,.05,Math.min(.2,v*.05),'triangle')};
+
+/* Lage: Schwerkraft in Bildschirmrichtung, verglichen mit der Haltung beim Ausrichten */
+addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;const k=Math.PI/180,b=e.beta*k,c=e.gamma*k;let x=Math.cos(b)*Math.sin(c),y=Math.sin(b);const a=((screen.orientation?.angle??window.orientation??0)+360)%360;if(a==90)[x,y]=[y,-x];else if(a==270)[x,y]=[-y,x];else if(a==180)[x,y]=[-x,-y];raw={x,y};mode='tilt'});
+const clamp=v=>Math.max(-.5,Math.min(.5,v)),dead=v=>Math.abs(v)<.012?0:v;
+function input(){
+  if(stick){tilt.x=clamp(stick.dx/110);tilt.y=clamp(stick.dy/110);return}
+  const kx=(keys.ArrowRight||0)-(keys.ArrowLeft||0),ky=(keys.ArrowDown||0)-(keys.ArrowUp||0);if(kx||ky){tilt.x=kx*.25;tilt.y=ky*.25;return}
+  if(mode=='tilt'&&raw){zero??={...raw};tilt.x=clamp(dead(raw.x-zero.x));tilt.y=clamp(dead(raw.y-zero.y))}else tilt.x=tilt.y=0}
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault()}if(e.key=='Escape'&&state=='play')pause()});addEventListener('keyup',e=>keys[e.key]=0);
+const ar=$('area');ar.addEventListener('pointerdown',e=>{if(mode=='tilt')return;ar.setPointerCapture(e.pointerId);const q=ar.getBoundingClientRect();stick={x:e.clientX,y:e.clientY,px:e.clientX-q.left,py:e.clientY-q.top,dx:0,dy:0}});ar.addEventListener('pointermove',e=>{if(stick){stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y}});for(const n of['pointerup','pointercancel'])ar.addEventListener(n,()=>stick=null);
+
+/* Zeichnen */
+let S=1,ox=0,oy=0,dpr=1,floor,wall,side;
+const layer=f=>{const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const q=c.getContext('2d');q.setTransform(S*dpr,0,0,S*dpr,ox*dpr,oy*dpr);f(q);return c};
+const disc=(q,x,y,r,c)=>{q.fillStyle=c;q.beginPath();q.arc(x,y,r,0,7);q.fill()};
+function build(){
+  const w=ar.clientWidth,h=ar.clientHeight;if(!w||!h||!L)return;dpr=Math.min(2,devicePixelRatio||1);cv.width=w*dpr;cv.height=h*dpr;S=Math.min((w-24)/(L.W+.2),(h-20)/(L.H+.2));ox=(w-S*L.W)/2;oy=(h-S*L.H)/2;
+  const rects=(q,c)=>{q.fillStyle=c;for(const r of L.walls){q.beginPath();if(q.roundRect)q.roundRect(r[0],r[1],r[2]-r[0],r[3]-r[1],TH/2);else q.rect(r[0],r[1],r[2]-r[0],r[3]-r[1]);q.fill()}};
+  floor=layer(q=>{q.fillStyle=P[1];q.fillRect(0,0,L.W,L.H);q.fillStyle=P[2];for(let y=0;y<L.H;y++)for(let x=y%2;x<L.W;x+=2)q.fillRect(x,y,1,1);
+    disc(q,L.start.x,L.start.y,.3,'#ffffff40');
+    for(const o of L.holes){disc(q,o.x,o.y+.025,o.r+.035,'#ffffff50');disc(q,o.x,o.y,o.r+.02,'#00000070');const s=q.createLinearGradient(0,o.y-o.r,0,o.y+o.r);s.addColorStop(0,'#000');s.addColorStop(1,'#2a2233');disc(q,o.x,o.y,o.r,s)}});
+  side=layer(q=>rects(q,P[3]));wall=layer(q=>rects(q,P[4]));
+}
+new ResizeObserver(build).observe(ar);
+let vx=0,vy=0,fr=0;
+function draw(){
+  if(!floor)return;fr++;vx+=(tilt.x-vx)*.15;vy+=(tilt.y-vy)*.15;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(floor,0,0);
+  const u=S*dpr,T=()=>g.setTransform(u,0,0,u,ox*dpr,oy*dpr);
+  T();const pu=.5+.5*Math.sin(performance.now()/300);
+  disc(g,L.goal.x,L.goal.y,.3+.05*pu,P[5]+'55');disc(g,L.goal.x,L.goal.y,.27,P[5]);g.fillStyle=P[0];g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?.075:.17;g.lineTo(L.goal.x+r*Math.cos(a),L.goal.y+r*Math.sin(a))}g.fill();
+  if(L.mid){g.lineWidth=.06;g.strokeStyle=cp?P[5]:'#ffffffa0';g.beginPath();g.arc(L.mid.x,L.mid.y,.25,0,7);g.stroke();if(cp)disc(g,L.mid.x,L.mid.y,.1,P[5])}
+  /* Schatten der Wände */
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=.55;g.drawImage(side,(.05-vx*.1)*u,(.1-vy*.1)*u);g.globalAlpha=1;
+  T();const b=ball;let r=BR,x=b.x,y=b.y,al=1;
+  if(state=='fall'){const k=Math.min(1,anim/.4);x+=(b.h.x-x)*k;y+=(b.h.y-y)*k;r*=1-.6*k;al=1-k*k}if(state=='win'){const k=Math.min(1,anim/.4);x+=(L.goal.x-x)*k;y+=(L.goal.y-y)*k;r*=1-.15*k}
+  g.globalAlpha=al;if(state!='fall')disc(g,x+.05-vx*.1,y+.09-vy*.1,r,'#00000050');
+  const s=g.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);s.addColorStop(0,'#fff');s.addColorStop(.3,'#dfe5ee');s.addColorStop(.75,'#8d97a8');s.addColorStop(1,'#4b5364');disc(g,x,y,r,s);
+  g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();for(const[p,q]of[[0,0],[1.6,2.1],[3.2,.9]]){const A=b.rx/BR+p,B=b.ry/BR+q;if(Math.cos(A)*Math.cos(B)>0)disc(g,x+r*.8*Math.sin(A),y+r*.8*Math.sin(B),r*.13,'#39415266')}g.restore();g.globalAlpha=1;
+  g.setTransform(1,0,0,1,0,0);for(let i=0;i<6;i++)g.drawImage(side,vx*.05*i*u,(vy*.05-.012)*i*u);g.drawImage(wall,vx*.3*u,(vy*.3-.072)*u);
+  if(stick&&state=='play'){g.setTransform(dpr,0,0,dpr,0,0);disc(g,stick.px,stick.py,46,'#ffffff30');const m=Math.min(1,46/(Math.hypot(stick.dx,stick.dy)||1));disc(g,stick.px+stick.dx*m,stick.py+stick.dy*m,20,'#ffffffb0')}
+}
+let last=0,acc=0;
+function loop(n){
+  const d=Math.min(.05,(n-last)/1000||0);last=n;if(state=='play'){input();t+=d;acc+=d;while(acc>=1/240&&state=='play'){step(1/240);acc-=1/240}if(fr%6==0)$('time').textContent=fmt(t)}
+  else if(state=='fall'){anim+=d;t+=d;if(anim>.65){put();acc=0;state='play'}}
+  else if(state=='win'){anim+=d;if(anim>.75)won()}
+  else if(state=='menu'){tilt.x=.18*Math.sin(n/1400);tilt.y=.18*Math.cos(n/1700)}
+  if(roll)roll.gain.setTargetAtTime(state=='play'&&sv.snd?Math.min(.5,Math.hypot(ball.vx,ball.vy)*.09):0,ac.currentTime,.05);
+  draw();requestAnimationFrame(loop)}
+
+/* Menüs */
+const show=h=>{$('card').innerHTML=h;$('ov').hidden=false},hide=()=>$('ov').hidden=true;
+let lock;const wake=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch{}};
+const play=n=>{if(n)load(n);zero=null;acc=0;stick=null;hide();state='play';wake()};
+function home(){state='menu';show(`<h1>Labyrinth&shy;spiel</h1><p>Kippe dein Handy und bring die Kugel zum Stern. Fällt sie in ein Loch, geht es am Start oder am letzten Ring weiter.</p><button class="go" id="s">${sv.last>1?'Level '+sv.last+' spielen':'Spiel starten'}</button><button class="sec" id="l">Level wählen</button><p id="hint">Halte das Handy beim Start so, wie es für dich bequem ist. Diese Haltung gilt als gerade.</p>`);$('s').onclick=()=>begin(sv.last);$('l').onclick=levels}
+let asked=false;
+async function begin(n){audio();if(!asked){asked=true;let ok=true;try{const r=window.DeviceOrientationEvent?.requestPermission;if(r)ok=await DeviceOrientationEvent.requestPermission()=='granted'}catch{ok=false}
+  for(let i=0;i<10&&ok&&!raw;i++)await new Promise(r=>setTimeout(r,100));
+  if(!raw){asked=false;const tch=matchMedia('(pointer:coarse)').matches;show(`<h1>Ohne Kippen</h1><p>${ok?'Hier kommen keine Sensordaten an.':'Die Bewegungssensoren sind nicht freigegeben. Schließe die Seite ganz und öffne sie neu, um erneut gefragt zu werden.'} Du kannst trotzdem spielen: ${tch?'Lege den Finger aufs Spielfeld und ziehe in die Richtung, in die die Kugel rollen soll.':'mit den Pfeiltasten oder indem du mit der Maus ziehst.'}</p><button class="go" id="s">So spielen</button>`);$('s').onclick=()=>{asked=true;play(n)};return}}
+  play(n)}
+function levels(){state='menu';show(`<h1>Level</h1><div class="lv">${Array.from({length:N},(_,i)=>{const n=i+1,b=+sv.best[n];return`<button data-n="${n}" class="${b?'d':''}"${n>sv.open?' disabled':''}>${n}${b?`<small>${b.toFixed(1).replace('.',',')}</small>`:''}</button>`}).join('')}</div><button class="sec" id="b">Zurück</button>`);$('card').querySelector('.lv').onclick=e=>{const n=+e.target.closest('button')?.dataset.n;if(n)begin(n)};$('b').onclick=home}
+function pause(){if(state!='play'&&state!='fall')return;if(state=='fall')put();state='pause';show(`<h1>Pause</h1><button class="go" id="s">Weiterspielen</button><button class="sec" id="r">Level neu starten</button><button class="sec" id="l">Level wählen</button><label>Empfindlichkeit<select id="se">${['Sanft','Normal','Flott'].map((x,i)=>`<option value="${i}"${i==sv.sens?' selected':''}>${x}</option>`).join('')}</select></label><button class="sec" id="o" aria-pressed="${!!sv.snd}">Ton ist ${sv.snd?'an':'aus'}</button>`);$('s').onclick=()=>play();$('r').onclick=()=>play(lev);$('l').onclick=levels;$('se').onchange=e=>{sv.sens=+e.target.value;store.set()};$('o').onclick=e=>{sv.snd=sv.snd?0:1;store.set();e.target.textContent='Ton ist '+(sv.snd?'an':'aus');e.target.setAttribute('aria-pressed',!!sv.snd)}}
+function won(){state='done';const o=+sv.best[lev],neu=!o||t<o;if(neu)sv.best[lev]=Math.round(t*10)/10;sv.open=Math.max(sv.open,Math.min(N,lev+1));if(lev<N)sv.last=lev+1;store.set();show(`<h1>${lev==N?'Alles geschafft!':'Geschafft!'}</h1><p style="font-size:20px">${fmt(t)}, ${falls==1?'1 Sturz':falls+' Stürze'}</p><p>${neu?(o?'Neue Bestzeit, vorher '+fmt(o):'Deine erste Zeit in diesem Level'):'Bestzeit: '+fmt(o)}</p>${lev<N?'<button class="go" id="s">Nächstes Level</button>':''}<button class="sec" id="r">Noch einmal</button><button class="sec" id="l">Level wählen</button>`);if($('s'))$('s').onclick=()=>play(lev+1);const m=lev;$('r').onclick=()=>play(m);$('l').onclick=levels}
+$('cal').onclick=()=>{zero=raw?{...raw}:null;ball.vx=ball.vy=0};$('menu').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});addEventListener('touchmove',e=>{if(!e.target.closest('#ov'))e.preventDefault()},{passive:false});
+load(Math.max(1,Math.min(N,sv.last)));home();requestAnimationFrame(loop);
+if('serviceWorker'in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
