@@ -89,10 +89,10 @@ async function mymemory(text, von, nach, signal) {
   const masch = m.find(x => /MT/.test(x['created-by'] || '') || x.reference === 'Machine Translation.');
   const haupt = entwirre(masch ? masch.translation : t).trim();
   const alt = m.filter(x => +x.match >= .95).map(x => entwirre(x.translation).trim());
-  return {t: haupt, alt: [...new Set([entwirre(t).trim(), ...alt])].filter(x => x && x !== haupt).slice(0, 4), dienst: 'MyMemory'};
+  return {t: haupt, alt: [...new Set([entwirre(t).trim(), ...alt])].filter(x => x && x !== haupt).slice(0, 4)};
 }
 async function uebersetze(text, von, nach, signal) {
-  if (von === nach || !text.trim()) return {t: text, alt: [], dienst: ''};
+  if (von === nach || !text.trim()) return {t: text, alt: []};
   const key = [von, nach, text].join('\u0001');
   if (speicher.has(key)) return speicher.get(key);
   let erg;
@@ -109,7 +109,7 @@ async function uebersetze(text, von, nach, signal) {
       }
       aus.push(s);
     }
-    erg = {t: aus.join('\n'), alt: zeilen.length === 1 && text.length < 80 ? alt : [], dienst: 'MyMemory'};
+    erg = {t: aus.join('\n'), alt: zeilen.length === 1 && text.length < 80 ? alt : []};
   }
   speicher.set(key, erg);
   if (speicher.size > 600) speicher.delete(speicher.keys().next().value);
@@ -273,7 +273,7 @@ async function los() {
   const ab = lauf = new AbortController();
   try {
     const e = await uebersetze(text, von, nach, ab.signal); if (ab !== lauf) return;
-    jetzt = {von, nach, text, aus: e.t}; zeigeErgebnis(e); $('ausStatus').textContent = e.dienst;
+    jetzt = {von, nach, text, aus: e.t}; zeigeErgebnis(e);
     clearTimeout(vUhr); vUhr = setTimeout(merkeVerlauf, 2500);
     if (von === 'lb' || nach === 'lb') zeigeWoerter(von === 'lb' ? text : e.t, ab);
   } catch (f) {
@@ -329,7 +329,7 @@ function zeigeVerlauf() {
   $('vLeeren').hidden = !verlauf.some(x => !x.g) || vFilter !== 'alle';
   $('verlauf').replaceChildren(...l.length ? l.map(x => {
     const b = el('button', {}, el('span', {className: 's', textContent: SPRACHEN[x.v].name + ' → ' + SPRACHEN[x.n].name}), el('span', {className: 'q', textContent: x.q}), el('span', {className: 'z', textContent: x.z}));
-    b.onclick = () => { speicher.set([x.v, x.n, x.q].join('\u0001'), {t: x.z, alt: [], dienst: ''}); $('von').value = opt.von = x.v; $('nach').value = opt.nach = x.n; sichern(); farbe(); $('ein').value = x.q; zeige('text'); start(true); };
+    b.onclick = () => { speicher.set([x.v, x.n, x.q].join('\u0001'), {t: x.z, alt: []}); $('von').value = opt.von = x.v; $('nach').value = opt.nach = x.n; sichern(); farbe(); $('ein').value = x.q; zeige('text'); start(true); };
     const s = el('button', {className: 'rund', 'aria-label': 'Merken', 'aria-pressed': String(!!x.g)}, symbol('merken')); s.onclick = () => { x.g = !x.g; merke('verlauf', verlauf); zeigeVerlauf(); };
     const w = el('button', {className: 'rund', 'aria-label': 'Eintrag löschen'}, symbol('weg')); w.onclick = () => { verlauf = verlauf.filter(y => y !== x); merke('verlauf', verlauf); zeigeVerlauf(); };
     return el('div', {className: 'eintrag'}, b, s, w);

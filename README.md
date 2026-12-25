@@ -13,7 +13,7 @@
 
 | Funktion | Wo sie läuft |
 | --- | --- |
-| Übersetzen | [MyMemory](https://mymemory.translated.net), speichert Texte dauerhaft: nichts Vertrauliches eingeben |
+| Übersetzen | über einen Übersetzungsdienst im Internet, der Texte dauerhaft speichert: nichts Vertrauliches eingeben |
 | Sprechen | Spracherkennung des Browsers: Deutsch, Französisch, Englisch |
 | Vorlesen | auf dem Gerät, auch Luxemburgisch |
 | Wörterbuch, Texterkennung, Verlauf | auf dem Gerät |
