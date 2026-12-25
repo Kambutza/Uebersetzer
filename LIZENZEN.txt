@@ -10,3 +10,14 @@ Tesseract.js 7 und tesseract.js-core 7
 
 Tesseract-Sprachdaten (deu, fra, eng, ltz)
   Pakete @tesseract.js-data, MIT, auf Grundlage von https://github.com/tesseract-ocr/tessdata_best, Apache License 2.0
+
+Luxemburgische Stimme (stimme/lb.onnx), verkleinert aus der Piper-Stimme lb_LU-marylux-medium
+  https://github.com/rhasspy/piper, trainiert mit https://github.com/marytts/marylux-data
+  CC BY-NC-SA 4.0: keine kommerzielle Nutzung, Weitergabe unter gleichen Bedingungen
+  https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Lautschrift (stimme/lautschrift.*): piper-phonemize (MIT) mit eSpeak NG (GPL-3.0-or-later)
+  Paket @diffusionstudio/piper-wasm 1.0.0, Sprachdaten auf Luxemburgisch gekürzt
+  Quelltext: https://github.com/wide-video/piper-phonemize und https://github.com/rhasspy/espeak-ng
+
+ONNX Runtime Web (stimme/ort*): https://github.com/microsoft/onnxruntime, MIT

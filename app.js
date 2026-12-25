@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const SPRACHEN = {
   de: {name: 'Deutsch', stimme: 'de-DE', ocr: 'deu', leer: 'Tippe zum Sprechen auf das Mikrofon'},
-  lb: {name: 'Luxemburgisch', stimme: 'lb-LU', ocr: 'ltz', leer: 'Dréckt op de Mikro fir ze schwätzen'},
+  lb: {name: 'Luxemburgisch', stimme: 'lb-LU', ocr: 'ltz', leer: 'Tippt hei Ären Text an'},
   fr: {name: 'Französisch', stimme: 'fr-FR', ocr: 'fra', leer: 'Touchez le micro pour parler'},
   en: {name: 'Englisch', stimme: 'en-GB', ocr: 'eng', leer: 'Tap the microphone to speak'},
 };
@@ -15,11 +15,7 @@ const sichern = () => merke('opt', opt);
 let verlauf = lies('verlauf', []);
 
 let toastUhr;
-function toast(t, link, vorher) {
-  const k = $('toast'); k.replaceChildren(t);
-  if (link) { const a = el('a', {href: link, target: '_blank', rel: 'noopener', textContent: 'Sproochmaschinn öffnen'}); a.onclick = vorher || null; k.append(a); }
-  k.classList.add('da'); clearTimeout(toastUhr); toastUhr = setTimeout(() => k.classList.remove('da'), link ? 9000 : 3800);
-}
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('da'); clearTimeout(toastUhr); toastUhr = setTimeout(() => $('toast').classList.remove('da'), 3800); }
 const el = (tag, attr = {}, ...kinder) => { const e = document.createElement(tag); for (const k in attr) k in e && k !== 'list' ? e[k] = attr[k] : e.setAttribute(k, attr[k]); e.append(...kinder.filter(x => x != null)); return e; };
 const symbol = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
 const tauscheSymbol = (b, n) => b.querySelector('use').setAttribute('href', '#i-' + n);
@@ -66,8 +62,6 @@ function stuecke(zeile, max = 480) {
   return out;
 }
 class Fehler extends Error {}
-// Dienst lässt keine fremden Web-Apps zu: auf seine eigene Seite verweisen.
-class Umweg extends Fehler {}
 const entwirre = t => new DOMParser().parseFromString(t, 'text/html').documentElement.textContent;
 const speicher = new Map();
 async function holen(url, o = {}, ms = 15000) {
@@ -97,25 +91,12 @@ async function mymemory(text, von, nach, signal) {
   const alt = m.filter(x => +x.match >= .95).map(x => entwirre(x.translation).trim());
   return {t: haupt, alt: [...new Set([entwirre(t).trim(), ...alt])].filter(x => x && x !== haupt).slice(0, 4), dienst: 'MyMemory'};
 }
-let luxmtAus = false;
-const textAus = d => typeof d === 'string' ? d : Array.isArray(d) ? textAus(d[0]) : d && typeof d === 'object' ? textAus(d.translation ?? d.translated_text ?? d.translatedText ?? d.output ?? d.result) : '';
-async function luxmt(text, nach, signal) {
-  const r = await holen('https://luxasr.uni.lu/luxmt/translate', {method: 'POST', signal, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, source_lang: 'lb', target_lang: nach, summary: false, plain_language: false})}, 25000);
-  if (!r.ok) throw new Error('LuxMT ' + r.status);
-  const t = textAus(await r.json()).trim();
-  if (!t) throw new Error('LuxMT leer');
-  return {t, alt: [], dienst: 'LuxMT, Universität Luxemburg'};
-}
 async function uebersetze(text, von, nach, signal) {
   if (von === nach || !text.trim()) return {t: text, alt: [], dienst: ''};
   const key = [von, nach, text].join('\u0001');
   if (speicher.has(key)) return speicher.get(key);
   let erg;
-  if (von === 'lb' && !luxmtAus && text.length <= 5000) {
-    try { erg = await luxmt(text, nach, signal); }
-    catch (e) { if (signal?.aborted) throw e; luxmtAus = true; }
-  }
-  if (!erg) {
+  {
     const zeilen = text.split('\n'), aus = []; let alt = [];
     for (const z of zeilen) {
       if (!/[\p{L}]/u.test(z)) { aus.push(z); continue; }
@@ -165,11 +146,10 @@ function finde(q) {
 const ART = {SUBST: 'Substantiv', VRB: 'Verb', ADJ: 'Adjektiv', ADV: 'Adverb', PRON: 'Pronomen', PREP: 'Präposition', CONJ: 'Konjunktion', INTERJ: 'Ausruf', NP: 'Name', NB: 'Zahl', ART: 'Artikel', PART: 'Partikel', VRBPART: 'Verbpartikel'};
 const GEN = {M: 'männlich', F: 'weiblich', N: 'sächlich', MF: 'männlich/weiblich', MN: 'männlich/sächlich', FN: 'weiblich/sächlich'};
 const artText = p => p.split(' ').filter(x => ART[x.split('+')[0]]).map(x => { const [a, g] = x.split('+'); return ART[a] + (GEN[g] ? ', ' + GEN[g] : ''); }).join('; ');
-const lodTon = id => 'https://lod.lu/uploads/AAC/' + id.toLowerCase() + '.m4a';
 function wortKarte(e) {
-  const [id, lemma, ipa, pos, pl, , bed] = e, k = el('div', {className: 'wort'});
+  const [, lemma, ipa, pos, pl, , bed] = e, k = el('div', {className: 'wort'});
   const ton = el('button', {className: 'rund', 'aria-label': lemma + ' anhören'}, symbol('ton'));
-  ton.onclick = () => spieleUrl(lodTon(id)).catch(() => toast('Zu diesem Wort lässt sich gerade keine Aufnahme laden.'));
+  ton.onclick = () => vorlesen(lemma.replace(/^-|-$/g, ''), 'lb', ton);
   k.append(el('div', {className: 'wkopf'}, el('b', {textContent: lemma, lang: 'lb'}), el('span', {className: 'art', textContent: [ipa && '[' + ipa + ']', artText(pos)].filter(Boolean).join(' ')}), ton));
   if (pl) k.append(el('div', {className: 'fein', textContent: 'Plural: ' + pl}));
   const ol = el('ol'), zeig = liste => liste.forEach(b => {
@@ -211,45 +191,30 @@ function sprichLokal(text, l) {
     sprichLokal.u = u; speechSynthesis.speak(u);
   });
 }
-/* Sproochmaschinn (ZLS): luxemburgische Stimme und Spracherkennung */
-const SM = 'https://sproochmaschinn.lu'; let smAus = false, smSitzung = null;
-async function smAnmelden() {
-  const r = await holen(SM + '/api/session', {method: 'POST'}, 8000); if (!r.ok) throw new Error('Sitzung ' + r.status);
-  smSitzung = {id: (await r.json()).session_id, seit: Date.now()};
-}
-async function smAuftrag(art, o, stil = '') {
-  if (!smSitzung || Date.now() - smSitzung.seit > 480000) await smAnmelden();
-  const r = await holen(`${SM}/api/${art}/${smSitzung.id}`, {method: 'POST', ...o}, 30000); if (!r.ok) { smSitzung = null; throw new Error(art + ' ' + r.status); }
-  const id = (await r.json()).request_id;
-  for (let i = 0; i < 60; i++) {
-    await new Promise(f => setTimeout(f, 800));
-    const e = await holen(`${SM}/api/result/${encodeURIComponent(id)}${stil}`); if (!e.ok) throw new Error('Ergebnis ' + e.status);
-    const j = await e.json();
-    if (j.status === 'completed' && j.result) return j.result;
-    if (/error|failed|cancelled/.test(j.status)) break;
+/* Luxemburgische Stimme: liegt in der App und rechnet auf dem Gerät */
+let lbArbeiter = null, lbNr = 0; const lbWartet = new Map(), lbFertig = new Map();
+function lbTon(text) {
+  if (lbFertig.has(text)) return Promise.resolve(lbFertig.get(text));
+  if (!lbArbeiter) {
+    lbArbeiter = new Worker('stimme/worker.js', {type: 'module'});
+    const weg = () => { for (const [, w] of lbWartet) w[1](); lbWartet.clear(); lbArbeiter?.terminate(); lbArbeiter = null; };
+    lbArbeiter.onerror = weg;
+    lbArbeiter.onmessage = ({data: d}) => { const w = lbWartet.get(d.nr); if (!w) return; lbWartet.delete(d.nr); d.wav ? w[0](URL.createObjectURL(d.wav)) : w[1](); if (d.fehler && !lies('stimme', false)) weg(); };
   }
-  throw new Error('kein Ergebnis');
+  return new Promise((ok, nein) => { const nr = ++lbNr; lbWartet.set(nr, [ok, nein]); lbArbeiter.postMessage({nr, text}); }).then(u => {
+    merke('stimme', true); lbFertig.set(text, u); if (lbFertig.size > 30) { const [k, alt] = lbFertig.entries().next().value; lbFertig.delete(k); URL.revokeObjectURL(alt); } return u;
+  });
 }
 async function sprichLb(text, nr) {
-  if (stimmen('lb').length) return sprichLokal(text, 'lb');
-  if (!smAus) {
-    try {
-      const j = await smAuftrag('tts', {headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, model: 'claude'})});
-      if (nr !== spielNr) return;
-      return await spieleUrl('data:audio/wav;base64,' + j.data.replace(/^data:[^,]+,/, ''));
-    } catch { smAus = true; if (nr !== spielNr) return; }
-  }
-  // Einzelne Wörter gibt es als Aufnahme im LOD.
-  await lod().catch(() => {});
-  const w = text.match(/[\p{L}'’-]+/gu) || [];
-  if (LOD && w.length === 1) { const i = (LOD.form.get(norm(w[0])) || []).find(i => genau(LOD.d[i][1]) === genau(w[0])); if (i !== undefined) return spieleUrl(lodTon(LOD.d[i][0])); }
-  throw new Umweg('Luxemburgische Sätze kann nur die Seite Sproochmaschinn vorlesen. Der Text wird kopiert, füge ihn dort ein.');
+  if (!lies('stimme', false)) toast('Die luxemburgische Stimme wird einmalig geladen (rund 50 MB).');
+  let u; try { u = await lbTon(text.trim().slice(0, 1500)); } catch { throw new Fehler('Die luxemburgische Stimme konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.'); }
+  if (nr === spielNr) return spieleUrl(u);
 }
 async function vorlesen(text, l, knopf) {
   const lief = spielKnopf === knopf && knopf; still(); if (lief || !text.trim()) return;
   const nr = spielNr; spielKnopf = knopf || null; if (knopf) tauscheSymbol(knopf, 'stop');
   try { await (l === 'lb' ? sprichLb(text, nr) : sprichLokal(text, l)); }
-  catch (e) { if (nr === spielNr) e instanceof Umweg ? toast(e.message, SM, () => { navigator.clipboard?.writeText(text).catch(() => {}); }) : toast(e instanceof Fehler ? e.message : 'Das Vorlesen hat nicht geklappt.'); }
+  catch (e) { if (nr === spielNr) toast(e instanceof Fehler ? e.message : 'Das Vorlesen hat nicht geklappt.'); }
   if (nr === spielNr && knopf) { tauscheSymbol(knopf, 'ton'); spielKnopf = null; }
 }
 
@@ -261,7 +226,7 @@ async function zuhoeren(l, knopf, zwischen, melde) {
   if (hoert) { const gleich = hoert.knopf === knopf; hoert.stopp(); if (gleich) return null; }
   still(); knopf.classList.add('an'); tauscheSymbol(knopf, 'stop');
   const ende = () => { knopf.classList.remove('an'); tauscheSymbol(knopf, 'mic'); if (hoert?.knopf === knopf) hoert = null; };
-  try { return await (l === 'lb' ? aufnehmenLb(knopf, melde) : erkennen(l, knopf, zwischen, melde)); }
+  try { return await erkennen(l, knopf, zwischen, melde); }
   catch (e) { melde(e instanceof Fehler ? e.message : 'Das hat nicht geklappt. Versuch es noch einmal.', true); return null; }
   finally { ende(); }
 }
@@ -277,29 +242,12 @@ function erkennen(l, knopf, zwischen, melde) {
     melde('Ich höre zu …'); r.start();
   });
 }
-async function aufnehmenLb(knopf, melde) {
-  const KEIN = 'Luxemburgisch per Mikrofon geht hier nicht.', umweg = () => { toast('Gesprochenes Luxemburgisch erkennt die Seite Sproochmaschinn. Kopiere den Text von dort hierher.', SM); return new Umweg(KEIN); };
-  if (!smAus && !smSitzung) { melde('Einen Moment …'); smAus = !await smAnmelden().then(() => true, () => false); }
-  if (smAus) throw umweg();
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Fehler('Dieser Browser kann nicht aufnehmen.');
-  let strom; try { strom = await navigator.mediaDevices.getUserMedia({audio: true}); } catch { throw new Fehler(MIKRO); }
-  const typ = ['audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)), rec = new MediaRecorder(strom, typ ? {mimeType: typ} : {}), teile = [];
-  rec.ondataavailable = e => teile.push(e.data);
-  const fertig = new Promise(f => rec.onstop = f), stopp = () => rec.state !== 'inactive' && rec.stop();
-  hoert = {knopf, stopp}; rec.start(); melde('Aufnahme läuft. Tippe zum Beenden.');
-  const uhr = setTimeout(stopp, 60000); await fertig; clearTimeout(uhr); strom.getTracks().forEach(t => t.stop());
-  melde('Wird erkannt …');
-  const f = new FormData(), mt = rec.mimeType || typ || 'audio/mp4';
-  f.append('audio', new Blob(teile, {type: mt}), 'aufnahme.' + (/mp4/.test(mt) ? 'm4a' : /ogg/.test(mt) ? 'ogg' : 'webm')); f.append('language', 'lb'); f.append('enable_speaker_identification', 'false');
-  let j; try { j = await smAuftrag('stt', {body: f}); } catch (e) { smAus = e instanceof TypeError; throw umweg(); }
-  const t = (j.text || '').trim(); melde(t ? '' : 'Nichts gehört.'); return t || null;
-}
-
 /* ---------- Seite: Text ---------- */
 const fuelle = (sel, wert, auto) => { sel.replaceChildren(...(auto ? [el('option', {value: 'auto', textContent: auto})] : []), ...Object.entries(SPRACHEN).map(([k, v]) => el('option', {value: k, textContent: v.name}))); sel.value = wert; };
 fuelle($('von'), opt.von, 'Erkennen'); fuelle($('nach'), opt.nach);
 let jetzt = {von: null, nach: opt.nach, text: '', aus: ''}, lauf = null, tUhr, vUhr;
-const farbe = () => { $('zielFeld').dataset.l = $('nach').value; $('aus').lang = $('nach').value; };
+// Für gesprochenes Luxemburgisch gibt es auf dem Handy keine Erkennung, darum kein Mikrofon.
+const farbe = () => { $('mic').hidden = $('von').value === 'lb'; $('zielFeld').dataset.l = $('nach').value; $('aus').lang = $('nach').value; };
 function hoehe() { const e = $('ein'); e.style.height = 'auto'; e.style.height = Math.max(120, Math.min(e.scrollHeight, innerHeight * .4)) + 'px'; }
 function einStatus(t, f) { $('einStatus').textContent = t || ''; $('einStatus').classList.toggle('fehler', !!f); }
 function zeigeErgebnis(e) {
@@ -351,7 +299,7 @@ $('tausch').onclick = () => {
 };
 $('mic').onclick = async () => {
   let l = $('von').value; if (l === 'auto') l = opt.a !== $('nach').value ? opt.a : $('nach').value === 'de' ? 'fr' : 'de';
-  const t = await zuhoeren(l, $('mic'), z => { $('ein').value = z; hoehe(); }, (m, f) => einStatus(m && !f && l !== 'lb' && /höre/.test(m) ? `Ich höre zu (${SPRACHEN[l].name}) …` : m, f));
+  const t = await zuhoeren(l, $('mic'), z => { $('ein').value = z; hoehe(); }, (m, f) => einStatus(m && !f && /höre/.test(m) ? `Ich höre zu (${SPRACHEN[l].name}) …` : m, f));
   if (t) { $('ein').value = t; start(true); }
 };
 $('einTon').onclick = () => { const t = $('ein').value, v = $('von').value; vorlesen(t, v === 'auto' ? erkenne(t) || jetzt.von || 'de' : v, $('einTon')); };
@@ -397,7 +345,7 @@ let sicher; $('vLeeren').onclick = () => {
 /* ---------- Seite: Gespräch ---------- */
 const seite = (id, k) => { const h = $(id), [sprich, ton] = h.querySelectorAll('button'); return {h, k, text: h.querySelector('textarea'), hin: h.querySelector('.hinweis'), wahl: h.querySelector('select'), sprich, ton}; };
 const A = seite('hA', 'a'), B = seite('hB', 'b'); A.zu = B; B.zu = A; let gLauf = 0;
-function malePaar() { for (const s of [A, B]) { s.wahl.value = opt[s.k]; s.h.dataset.l = opt[s.k]; s.text.lang = opt[s.k]; s.text.placeholder = SPRACHEN[opt[s.k]].leer; } }
+function malePaar() { for (const s of [A, B]) { s.wahl.value = opt[s.k]; s.h.dataset.l = opt[s.k]; s.text.lang = opt[s.k]; s.text.placeholder = SPRACHEN[opt[s.k]].leer; const lb = opt[s.k] === 'lb'; tauscheSymbol(s.sprich, lb ? 'tasten' : 'mic'); s.sprich.setAttribute('aria-label', lb ? 'Eintippen' : 'Sprechen'); } }
 async function sage(s, text) {
   const nr = ++gLauf, z = s.zu; s.text.value = s.alt = text; z.hin.textContent = '…'; s.hin.textContent = '';
   try {
@@ -408,7 +356,7 @@ async function sage(s, text) {
 for (const s of [A, B]) {
   fuelle(s.wahl, opt[s.k]);
   s.wahl.onchange = () => { const neu = s.wahl.value; if (neu === opt[s.zu.k]) opt[s.zu.k] = opt[s.k]; opt[s.k] = neu; A.text.value = B.text.value = A.alt = B.alt = ''; sichern(); malePaar(); };
-  s.sprich.onclick = async () => { const t = await zuhoeren(opt[s.k], s.sprich, x => s.text.value = x, m => s.hin.textContent = m); if (t) sage(s, t); };
+  s.sprich.onclick = async () => { if (opt[s.k] === 'lb') { s.text.focus(); s.text.select(); return; } const t = await zuhoeren(opt[s.k], s.sprich, x => s.text.value = x, m => s.hin.textContent = m); if (t) sage(s, t); };
   s.ton.onclick = () => vorlesen(s.text.value, opt[s.k], s.ton);
   s.text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); s.text.blur(); } };
   s.text.enterKeyHint = 'send';
@@ -477,16 +425,9 @@ $('fotoUm').onclick = () => { const t = $('fotoText'); t.hidden = !t.hidden; $('
 $('fotoKopie').onclick = () => kopiere(foto.abs.map(a => a.z).filter(Boolean).join('\n\n'));
 
 /* ---------- Einstellungen ---------- */
-const DIENSTE = {
-  'Übersetzung (MyMemory)': async () => { const j = await (await holen('https://api.mymemory.translated.net/get?q=Haus&langpair=de|fr')).json(); return +j.responseStatus === 200; },
-  'Luxemburgisch verstehen (LuxMT)': async () => { luxmtAus = false; try { return !!(await luxmt('Moien', 'de')).t; } catch { luxmtAus = true; return false; } },
-  'Luxemburgische Stimme (Sproochmaschinn)': async () => { smSitzung = null; const ok = await smAnmelden().then(() => true, () => false); smAus = !ok; return ok; },
-  'Wort-Aufnahmen (LOD)': () => new Promise(f => { const a = new Audio(); a.preload = 'auto'; a.oncanplay = () => f(true); a.onerror = () => f(false); setTimeout(() => f(false), 9000); a.src = lodTon('HAUS1'); a.load(); }),
-};
 function einstellungen() {
   $('oVerlauf').checked = opt.verlauf; $('oLaut').checked = opt.laut; $('oMail').value = opt.mail;
   $('verbrauch').textContent = `Heute rund ${verbrauch().toLocaleString('de')} von ${opt.mail ? '50.000' : '5.000'} Zeichen verbraucht.`;
-  $('dienste').replaceChildren(...Object.keys(DIENSTE).map(n => el('li', {}, el('span', {textContent: n}), el('span', {textContent: ''}))));
   $('dlg').showModal();
 }
 $('einstellungen').onclick = einstellungen;
@@ -495,7 +436,6 @@ $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
 $('oVerlauf').onchange = e => { opt.verlauf = e.target.checked; sichern(); };
 $('oLaut').onchange = e => { opt.laut = e.target.checked; sichern(); };
 $('oMail').onchange = e => { opt.mail = e.target.validity.valid ? e.target.value.trim() : ''; sichern(); $('verbrauch').textContent = `Heute rund ${verbrauch().toLocaleString('de')} von ${opt.mail ? '50.000' : '5.000'} Zeichen verbraucht.`; };
-$('pruefen').onclick = () => Object.values(DIENSTE).forEach(async (f, i) => { const s = $('dienste').children[i].lastChild; s.textContent = 'wird geprüft …'; const ok = await f().catch(() => false); s.textContent = ok ? 'erreichbar' : 'nicht erreichbar'; });
 
 /* ---------- Bereiche ---------- */
 function zeige(s) {
