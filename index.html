@@ -68,7 +68,8 @@ const hud=()=>{$('time').textContent=fmt(t);$('falls').textContent=falls+(falls=
 /* Physik in Kästchen pro Sekunde, feste kleine Schritte */
 const G=()=>[7,10,16][sv.sens];
 function step(d){
-  const b=ball;b.vx+=tilt.x*G()*d;b.vy+=tilt.y*G()*d;const f=Math.exp(-1.5*d);b.vx*=f;b.vy*=f;b.x+=b.vx*d;b.y+=b.vy*d;b.rx+=b.vx*d;b.ry+=b.vy*d;
+  /* wenig Neigung: ruhig, viel Neigung: überproportional schneller */
+  const b=ball,k=G()*(.75+4.5*Math.hypot(tilt.x,tilt.y))*d;b.vx+=tilt.x*k;b.vy+=tilt.y*k;const f=Math.exp(-1.5*d);b.vx*=f;b.vy*=f;b.x+=b.vx*d;b.y+=b.vy*d;b.rx+=b.vx*d;b.ry+=b.vy*d;
   for(const w of L.walls){const nx=Math.max(w[0],Math.min(b.x,w[2])),ny=Math.max(w[1],Math.min(b.y,w[3]));let dx=b.x-nx,dy=b.y-ny,q=dx*dx+dy*dy;if(q>=BR*BR||!q)continue;q=Math.sqrt(q);dx/=q;dy/=q;b.x=nx+dx*BR;b.y=ny+dy*BR;const v=b.vx*dx+b.vy*dy;if(v<0){b.vx-=1.15*v*dx;b.vy-=1.15*v*dy;if(v<-.9)hit(-v)}}
   for(const h of L.holes)if(Math.hypot(b.x-h.x,b.y-h.y)<h.r*.88){state='fall';anim=0;b.h=h;falls++;hud();tone(320,70,.45,.25);navigator.vibrate?.(120);return}
   if(L.mid&&!cp&&Math.hypot(b.x-L.mid.x,b.y-L.mid.y)<.3){cp=true;tone(660,880,.18,.15)}
