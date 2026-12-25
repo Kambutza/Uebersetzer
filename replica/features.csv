@@ -3,8 +3,8 @@ feature,area,priority,original,clone,notes
 Sprache erkennen,text,must,yes,yes,auf dem Gerät
 Alternative Vorschläge,text,should,yes,yes,nur für kurze Texte
 Kopieren und teilen,text,must,yes,yes,
-Diktat,sprache,must,yes,yes,Spracherkennung des Browsers
-Vorlesen,sprache,must,yes,yes,Stimmen des Geräts
+Diktat,sprache,must,yes,yes,DE FR EN; Luxemburgisch nur über sproochmaschinn.lu
+Vorlesen,sprache,must,yes,yes,DE FR EN; luxemburgische Wörter aus dem LOD
 Gespräch zu zweit,gespraech,must,,yes,eigener Wunsch
 Foto übersetzen,foto,must,yes,yes,Texterkennung auf dem Gerät
 Live-Kamera,foto,could,yes,no,

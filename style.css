@@ -106,5 +106,5 @@ dialog::backdrop{background:#0008}
 dialog p{margin:6px 0}#dienste{list-style:none;padding:0;margin:4px 0 12px}#dienste li{padding:6px 0;display:flex;justify-content:space-between;gap:12px}
 #dienste li span:last-child{color:var(--leise);text-align:right}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:9;transform:translateX(-50%);background:var(--tinte);color:var(--grund);border-radius:14px;padding:11px 18px;font-size:15px;line-height:1.35;width:max-content;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.da{opacity:1}
+#toast.da{opacity:1;pointer-events:auto}#toast a{display:block;color:inherit;font-weight:700;padding:10px 0 6px;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

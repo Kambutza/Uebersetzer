@@ -14,8 +14,8 @@
 | Funktion | Wo sie läuft |
 | --- | --- |
 | Übersetzen | [MyMemory](https://mymemory.translated.net), speichert Texte dauerhaft: nichts Vertrauliches eingeben |
-| Aus dem Luxemburgischen | zuerst [LuxMT](https://luxasr.uni.lu/luxmt) der Universität Luxemburg, falls erreichbar |
-| Sprechen | Spracherkennung des Browsers |
+| Aus dem Luxemburgischen | zuerst [LuxMT](https://luxasr.uni.lu/luxmt) der Universität Luxemburg, falls er Web-Apps zulässt (derzeit nicht), sonst MyMemory |
+| Sprechen und Vorlesen | Browser und Gerät, für Deutsch, Französisch und Englisch. Luxemburgische Sätze über [sproochmaschinn.lu](https://sproochmaschinn.lu) |
 | Wörterbuch, Texterkennung, Verlauf | auf dem Gerät |
 
 ## Dateien
