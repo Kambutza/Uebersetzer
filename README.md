@@ -6,7 +6,7 @@
 - **Sprechen** auf Deutsch, Französisch und Englisch, **Vorlesen** in allen vier Sprachen
 - **Gespräch:** zwei Hälften auf einem Handy, die obere steht für dein Gegenüber richtig herum
 - **Foto:** Text auf Schildern, Briefen und Speisekarten übersetzen
-- **Wörter:** 27.883 Einträge aus dem Lëtzebuerger Online Dictionnaire, auch offline
+- **Wörter:** 27.883 luxemburgische Wörter, auch offline
 - **Verlauf** und gemerkte Übersetzungen, nur auf dem eigenen Gerät
 
 ## Was wohin geht

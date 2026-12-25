@@ -286,7 +286,7 @@ async function zeigeWoerter(lb, ab, suchen) {
   try { await lod(); } catch { return; } if (ab !== lauf) return;
   const w = [...new Set(lb.replace(/’/g, "'").replace(/\bd'/gi, ' ').match(/[\p{L}-]+/gu) || [])].filter(x => suchen || LOD.form.has(norm(x))).slice(0, 24);
   if (!w.length) return;
-  $('woerter').replaceChildren(el('h3', {textContent: 'Im LOD nachschlagen'}), el('div', {className: 'chips'}, ...w.map(x => { const b = el('button', {textContent: x, lang: 'lb'}); b.onclick = () => nachschlagen(x); return b; })));
+  $('woerter').replaceChildren(el('h3', {textContent: 'Wörter nachschlagen'}), el('div', {className: 'chips'}, ...w.map(x => { const b = el('button', {textContent: x, lang: 'lb'}); b.onclick = () => nachschlagen(x); return b; })));
 }
 $('ein').oninput = () => start();
 $('leeren').onclick = () => { $('ein').value = ''; start(); $('ein').focus(); };
