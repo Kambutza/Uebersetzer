@@ -1,0 +1,18 @@
+feature,area,priority,original,clone,notes
+Übersetzen beim Tippen,text,must,yes,yes,
+Sprache erkennen,text,must,yes,yes,auf dem Gerät
+Alternative Vorschläge,text,should,yes,yes,nur für kurze Texte
+Kopieren und teilen,text,must,yes,yes,
+Diktat,sprache,must,yes,yes,Spracherkennung des Browsers
+Vorlesen,sprache,must,yes,yes,Stimmen des Geräts
+Gespräch zu zweit,gespraech,must,,yes,eigener Wunsch
+Foto übersetzen,foto,must,yes,yes,Texterkennung auf dem Gerät
+Live-Kamera,foto,could,yes,no,
+Wörterbuch,woerter,should,yes,yes,LOD
+Verlauf und Gemerktes,verlauf,must,yes,yes,
+Luxemburgisch,sprachen,must,,yes,
+Glossar,text,could,yes,no,
+Förmliche oder lockere Anrede,text,could,yes,no,
+Dateien übersetzen,dateien,could,yes,no,
+Texte verbessern,schreiben,could,yes,no,
+Eigenes Sprachmodell von DeepL,text,skip,yes,no,gehört DeepL

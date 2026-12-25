@@ -1,0 +1,12 @@
+Fremde Bestandteile dieser App
+
+Lëtzebuerger Online Dictionnaire (LOD), Linguistesch Daten und Flexiounstabellen
+  Zenter fir d'Lëtzebuerger Sprooch, https://lod.lu, CC0 1.0
+  Stand der Daten: 27.07.2026, umgewandelt aus den Dateien von https://github.com/pierre-roth/letz-tools
+  (Projekt unter MIT, Copyright (c) 2026 Pierre Roth; die LOD-Daten selbst sind CC0)
+
+Tesseract.js 7 und tesseract.js-core 7
+  https://github.com/naptha/tesseract.js, Apache License 2.0, Lizenztext in texterkennung/LICENSE.txt
+
+Tesseract-Sprachdaten (deu, fra, eng, ltz)
+  Pakete @tesseract.js-data, MIT, auf Grundlage von https://github.com/tesseract-ocr/tessdata_best, Apache License 2.0
