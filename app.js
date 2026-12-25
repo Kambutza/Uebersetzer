@@ -304,8 +304,9 @@ $('mic').onclick = async () => {
 };
 $('einTon').onclick = () => { const t = $('ein').value, v = $('von').value; vorlesen(t, v === 'auto' ? erkenne(t) || jetzt.von || 'de' : v, $('einTon')); };
 $('ausTon').onclick = () => vorlesen(jetzt.aus, jetzt.nach, $('ausTon'));
-async function kopiere(t) { try { await navigator.clipboard.writeText(t); toast('Kopiert'); } catch { toast('Kopieren ist hier gesperrt. Halte den Text gedrückt.'); } }
-$('kopie').onclick = () => { kopiere(jetzt.aus); merkeVerlauf(); };
+async function kopiere(t, still) { try { await navigator.clipboard.writeText(t); if (!still) toast('Kopiert'); return true; } catch { toast('Kopieren ist hier gesperrt. Halte den Text gedrückt.'); return false; } }
+let kUhr; const kZeig = da => { tauscheSymbol($('kopie'), da ? 'haken' : 'kopie'); $('kopie').lastElementChild.textContent = da ? 'Kopiert' : 'Kopieren'; };
+$('kopie').onclick = async () => { merkeVerlauf(); if (await kopiere(jetzt.aus, true)) { kZeig(true); clearTimeout(kUhr); kUhr = setTimeout(() => kZeig(false), 2000); } };
 $('teilen').onclick = () => navigator.share ? navigator.share({text: jetzt.aus}).catch(() => {}) : kopiere(jetzt.aus);
 $('merken').onclick = () => {
   let v = verlauf.find(v => v.q === jetzt.text && v.n === jetzt.nach);

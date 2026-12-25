@@ -21,6 +21,7 @@
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
 <symbol id="i-ton" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
 <symbol id="i-kopie" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-haken" viewBox="0 0 24 24"><path d="M5 12.500 10 17.500 19.500 7"/></symbol>
 <symbol id="i-teilen" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1"/></symbol>
 <symbol id="i-merken" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
 <symbol id="i-weg" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -60,9 +61,9 @@
       <div class="aus" id="aus" aria-live="polite"></div>
       <div class="leiste">
         <button class="rund" id="ausTon" aria-label="Übersetzung vorlesen"><svg><use href="#i-ton"/></svg></button>
-        <button class="rund" id="kopie" aria-label="Kopieren"><svg><use href="#i-kopie"/></svg></button>
         <button class="rund" id="teilen" aria-label="Teilen"><svg><use href="#i-teilen"/></svg></button>
         <span class="status" id="ausStatus"></span>
+        <button class="kopie" id="kopie"><svg><use href="#i-kopie"/></svg><span>Kopieren</span></button>
         <button class="rund" id="merken" aria-label="Merken" aria-pressed="false"><svg><use href="#i-merken"/></svg></button>
       </div>
     </div>
