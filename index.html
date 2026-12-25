@@ -60,18 +60,21 @@ function make(n){
   for(let x=0;x<=W;x++){let s=-1;for(let y=0;y<=H;y++){const w=y<H&&(x==0||x==W||!con[id(x-1,y)].has(id(x,y)));if(w&&s<0)s=y;if(!w&&s>=0){walls.push([x-h,s-h,x+h,y+h]);s=-1}}}
   return{n,W,H,walls,holes,path:path.map(xy),start:xy(0),goal:xy(goal),mid:mid<0?null:xy(mid)};
 }
-const put=()=>{const s=cp?L.mid:L.start;ball={x:s.x,y:s.y,vx:0,vy:0,rx:0,ry:0};trail=[]};
+const put=()=>{const s=cp?L.mid:L.start;ball={x:s.x,y:s.y,vx:0,vy:0,pt:[[0,.5,.87],[.8,-.4,.45],[-.7,-.6,.39],[0,-.5,-.87],[-.8,.4,-.45],[.7,.6,-.39]]};trail=[]};
 function load(n){lev=n;L=make(n);P=PAL[Math.floor((n-1)/5)%PAL.length];falls=0;t=0;cp=false;put();sv.last=n;store.set();document.body.style.background=P[0];document.documentElement.style.setProperty('--acc',P[5]);$('lvl').textContent='Level '+n;hud();build()}
 const fmt=s=>s.toFixed(1).replace('.',',')+' s';
 const hud=()=>{$('time').textContent=fmt(t);$('falls').textContent=falls+(falls==1?' Sturz':' Stürze')};
 
 /* Physik in Kästchen pro Sekunde, feste kleine Schritte */
-const G=()=>[7,10,16][sv.sens];
+const G=()=>[12,18,27][sv.sens];
 function step(d){
-  /* wenig Neigung: ruhig, viel Neigung: überproportional schneller */
-  const b=ball,k=G()*(.75+4.5*Math.hypot(tilt.x,tilt.y))*d;b.vx+=tilt.x*k;b.vy+=tilt.y*k;const f=Math.exp(-1.5*d);b.vx*=f;b.vy*=f;b.x+=b.vx*d;b.y+=b.vy*d;b.rx+=b.vx*d;b.ry+=b.vy*d;
-  for(const w of L.walls){const nx=Math.max(w[0],Math.min(b.x,w[2])),ny=Math.max(w[1],Math.min(b.y,w[3]));let dx=b.x-nx,dy=b.y-ny,q=dx*dx+dy*dy;if(q>=BR*BR||!q)continue;q=Math.sqrt(q);dx/=q;dy/=q;b.x=nx+dx*BR;b.y=ny+dy*BR;const v=b.vx*dx+b.vy*dy;if(v<0){b.vx-=1.15*v*dx;b.vy-=1.15*v*dy;if(v<-.9)hit(-v)}}
-  for(const h of L.holes)if(Math.hypot(b.x-h.x,b.y-h.y)<h.r*.88){state='fall';anim=0;b.h=h;falls++;hud();tone(320,70,.45,.25);navigator.vibrate?.(120);return}
+  /* Hangabtrieb wächst mit dem Sinus der Neigung, dazu Rollwiderstand und etwas Luft */
+  const b=ball;b.vx+=tilt.x*G()*d;b.vy+=tilt.y*G()*d;
+  for(const h of L.holes){const dx=h.x-b.x,dy=h.y-b.y,q=Math.hypot(dx,dy);if(q<h.r&&q>0){const a=(6+34*(1-q/h.r))*d;b.vx+=dx/q*a;b.vy+=dy/q*a}}
+  const v0=Math.hypot(b.vx,b.vy),k=v0?Math.max(0,v0-.22*d)/v0*Math.exp(-.35*d):0;b.vx*=k;b.vy*=k;const mx=b.vx*d,my=b.vy*d;b.x+=mx;b.y+=my;
+  for(const o of b.pt){let a=mx/BR,[x,y,z]=o;[x,z]=[x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a)];a=my/BR;[y,z]=[y*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-y*Math.sin(a)];o[0]=x;o[1]=y;o[2]=z}
+  for(const w of L.walls){const nx=Math.max(w[0],Math.min(b.x,w[2])),ny=Math.max(w[1],Math.min(b.y,w[3]));let dx=b.x-nx,dy=b.y-ny,q=dx*dx+dy*dy;if(q>=BR*BR||!q)continue;q=Math.sqrt(q);dx/=q;dy/=q;b.x=nx+dx*BR;b.y=ny+dy*BR;const v=b.vx*dx+b.vy*dy;if(v<0){b.vx-=1.4*v*dx;b.vy-=1.4*v*dy;if(v<-.9)hit(-v)}}
+  for(const h of L.holes)if(Math.hypot(b.x-h.x,b.y-h.y)<h.r*.72){state='fall';anim=0;b.h=h;falls++;hud();tone(320,70,.45,.25);navigator.vibrate?.(120);return}
   if(L.mid&&!cp&&Math.hypot(b.x-L.mid.x,b.y-L.mid.y)<.3){cp=true;tone(660,880,.18,.15)}
   if(Math.hypot(b.x-L.goal.x,b.y-L.goal.y)<.2){state='win';anim=0;[523,659,784,1047].forEach((q,i)=>setTimeout(()=>tone(q,q,.22,.16),i*95))}
 }
@@ -82,12 +85,14 @@ const tone=(a,b,d,v,ty='sine')=>{if(!ac||!sv.snd)return;const o=ac.createOscilla
 const hit=v=>{const n=performance.now();if(n-lastHit<70)return;lastHit=n;tone(1500,500,.05,Math.min(.2,v*.05),'triangle')};
 
 /* Lage: Schwerkraft in Bildschirmrichtung, verglichen mit der Haltung beim Ausrichten */
-addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;const k=Math.PI/180,b=e.beta*k,c=e.gamma*k;let x=Math.cos(b)*Math.sin(c),y=Math.sin(b);const a=((screen.orientation?.angle??window.orientation??0)+360)%360;if(a==90)[x,y]=[y,-x];else if(a==270)[x,y]=[-y,x];else if(a==180)[x,y]=[-x,-y];raw=raw?{x:raw.x+(x-raw.x)*.35,y:raw.y+(y-raw.y)*.35}:{x,y};mode='tilt'});
-const clamp=v=>Math.max(-.5,Math.min(.5,v)),dead=v=>Math.abs(v)<.012?0:v;
+addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;const k=Math.PI/180,b=e.beta*k,c=e.gamma*k;let x=Math.cos(b)*Math.sin(c),y=Math.sin(b);const w=Math.cos(b)*Math.cos(c);const a=((screen.orientation?.angle??window.orientation??0)+360)%360;if(a==90)[x,y]=[y,-x];else if(a==270)[x,y]=[-y,x];else if(a==180)[x,y]=[-x,-y];const m=raw?.6:1,o=raw||{x,y,w};raw={x:o.x+(x-o.x)*m,y:o.y+(y-o.y)*m,w:o.w+(w-o.w)*m};mode='tilt'});
+const clamp=v=>Math.max(-.7,Math.min(.7,v));
+/* dreht die Schwerkraft so, dass die Haltung beim Ausrichten genau waagerecht ist: 10 Grad wirken dann in jede Richtung gleich */
+const level=(v,n)=>{const q=(v.x*n.x+v.y*n.y)/Math.max(.02,1+n.w)+v.w;return[v.x-n.x*q,v.y-n.y*q]};
 function input(){
   if(stick){tilt.x=clamp(stick.dx/110);tilt.y=clamp(stick.dy/110);return}
   const kx=(keys.ArrowRight||0)-(keys.ArrowLeft||0),ky=(keys.ArrowDown||0)-(keys.ArrowUp||0);if(kx||ky){tilt.x=kx*.25;tilt.y=ky*.25;return}
-  if(mode=='tilt'&&raw){zero??={...raw};tilt.x=clamp(dead(raw.x-zero.x));tilt.y=clamp(dead(raw.y-zero.y))}else tilt.x=tilt.y=0}
+  if(mode=='tilt'&&raw){zero??={...raw};const[x,y]=level(raw,zero);tilt.x=clamp(x);tilt.y=clamp(y)}else tilt.x=tilt.y=0}
 addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault()}if(e.key=='Escape'&&state=='play')pause()});addEventListener('keyup',e=>keys[e.key]=0);
 const ar=$('area');ar.addEventListener('pointerdown',e=>{if(mode=='tilt')return;ar.setPointerCapture(e.pointerId);const q=ar.getBoundingClientRect();stick={x:e.clientX,y:e.clientY,px:e.clientX-q.left,py:e.clientY-q.top,dx:0,dy:0}});ar.addEventListener('pointermove',e=>{if(stick){stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y}});for(const n of['pointerup','pointercancel'])ar.addEventListener(n,()=>stick=null);
 
@@ -106,7 +111,7 @@ function build(){
 new ResizeObserver(build).observe(ar);
 let vx=0,vy=0,fr=0;
 function draw(){
-  if(!floor)return;fr++;vx+=(tilt.x-vx)*.15;vy+=(tilt.y-vy)*.15;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(floor,0,0);
+  if(!floor)return;fr++;vx+=(tilt.x-vx)*.15;vy+=(tilt.y-vy)*.15;cv.style.transform=mode=='tilt'?'':`perspective(900px) rotateY(${(vx*26).toFixed(2)}deg) rotateX(${(-vy*26).toFixed(2)}deg)`;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(floor,0,0);
   const u=S*dpr,T=()=>g.setTransform(u,0,0,u,ox*dpr,oy*dpr);
   T();const pu=.5+.5*Math.sin(performance.now()/300);
   disc(g,L.goal.x,L.goal.y,.3+.05*pu,P[5]+'55');disc(g,L.goal.x,L.goal.y,.27,P[5]);g.fillStyle=P[0];g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?.075:.17;g.lineTo(L.goal.x+r*Math.cos(a),L.goal.y+r*Math.sin(a))}g.fill();
@@ -116,8 +121,8 @@ function draw(){
   T();const b=ball;let r=BR,x=b.x,y=b.y,al=1;
   if(state=='fall'){const k=Math.min(1,anim/.4);x+=(b.h.x-x)*k;y+=(b.h.y-y)*k;r*=1-.6*k;al=1-k*k}if(state=='win'){const k=Math.min(1,anim/.4);x+=(L.goal.x-x)*k;y+=(L.goal.y-y)*k;r*=1-.15*k}
   g.globalAlpha=al;if(state!='fall')disc(g,x+.05-vx*.1,y+.09-vy*.1,r,'#00000050');
-  const s=g.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);s.addColorStop(0,'#fff');s.addColorStop(.3,'#dfe5ee');s.addColorStop(.75,'#8d97a8');s.addColorStop(1,'#4b5364');disc(g,x,y,r,s);
-  g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();for(const[p,q]of[[0,0],[1.6,2.1],[3.2,.9]]){const A=b.rx/BR+p,B=b.ry/BR+q;if(Math.cos(A)*Math.cos(B)>0)disc(g,x+r*.8*Math.sin(A),y+r*.8*Math.sin(B),r*.13,'#39415266')}g.restore();g.globalAlpha=1;
+  const s=g.createRadialGradient(x-r*(.35+vx*.5),y-r*(.4+vy*.5),r*.05,x,y,r);s.addColorStop(0,'#fff');s.addColorStop(.3,'#dfe5ee');s.addColorStop(.75,'#8d97a8');s.addColorStop(1,'#4b5364');disc(g,x,y,r,s);
+  g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();for(const o of b.pt)if(o[2]>0)disc(g,x+r*.86*o[0],y+r*.86*o[1],r*.13*(.4+.6*o[2]),'#39415266');g.restore();g.globalAlpha=1;
   g.setTransform(1,0,0,1,0,0);for(let i=0;i<6;i++)g.drawImage(side,vx*.05*i*u,(vy*.05-.012)*i*u);g.drawImage(wall,vx*.3*u,(vy*.3-.072)*u);
   if(stick&&state=='play'){g.setTransform(dpr,0,0,dpr,0,0);disc(g,stick.px,stick.py,46,'#ffffff30');const m=Math.min(1,46/(Math.hypot(stick.dx,stick.dy)||1));disc(g,stick.px+stick.dx*m,stick.py+stick.dy*m,20,'#ffffffb0')}
 }
