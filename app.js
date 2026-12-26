@@ -10,11 +10,11 @@ const SPRACHEN = {
 /* ---------- Speicher (nur auf dem Gerät) ---------- */
 const lies = (k, sonst) => { try { const v = localStorage.getItem('uebersetzer.' + k); return v === null ? sonst : JSON.parse(v); } catch { return sonst; } };
 const merke = (k, v) => { try { localStorage.setItem('uebersetzer.' + k, JSON.stringify(v)); } catch {} };
-const STANDARD = {von: 'en', nach: 'de', a: 'de', b: 'en', fVon: 'en', fNach: 'de'};
+const STANDARD = {von: 'fr', nach: 'de', a: 'de', b: 'fr', fVon: 'fr', fNach: 'de'};
 const opt = Object.assign({...STANDARD, verlauf: true, laut: true, mail: ''}, lies('opt', {}));
 const sichern = () => merke('opt', opt);
-// Neuer Standard Englisch -> Deutsch: einmal auch für Geräte mit älteren Einstellungen setzen.
-if (opt.stand !== 2) { Object.assign(opt, STANDARD, {stand: 2}); sichern(); }
+// Neuer Standard Französisch -> Deutsch: einmal auch für Geräte mit älteren Einstellungen setzen.
+if (opt.stand !== 3) { Object.assign(opt, STANDARD, {stand: 3}); sichern(); }
 let verlauf = lies('verlauf', []);
 
 let toastUhr;

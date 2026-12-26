@@ -1,5 +1,5 @@
 // Hält die App offline bereit. Wörterbuch, Stimme, Übersetzungsmodelle und Texterkennung kommen beim ersten Benutzen dazu.
-const APP='uebersetzer-app-10',DATEN='uebersetzer-daten-1';
+const APP='uebersetzer-app-11',DATEN='uebersetzer-daten-1';
 const TEILE=['./','index.html','style.css','app.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(TEILE.map(t=>new Request(t,{cache:'reload'})))).then(()=>skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('uebersetzer-')&&n!==APP&&n!==DATEN).map(n=>caches.delete(n)))).then(()=>clients.claim())));
