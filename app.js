@@ -472,4 +472,4 @@ function zeige(s) {
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => zeige(b.dataset.s));
 addEventListener('pagehide', () => { hoert?.stopp(); still(); });
 farbe(); start();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(() => {});
