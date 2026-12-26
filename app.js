@@ -116,6 +116,63 @@ async function uebersetzeLokal(text, von, nach) {
   if (neu.length) { merke('modelle', [...new Set([...lies('modelle', []), ...neu])]); toast('Fertig. Das geht jetzt auch ohne Internet.'); }
   return {t: zeilen.map((z, i) => voll[i] ? aus.shift().trim() : z).join('\n'), alt: []};
 }
+/* Kontrolle mit dem Wörterbuch: Der Dienst rät bei seltenen luxemburgischen Wörtern oft falsch. */
+const SP = {de: 0, fr: 1, en: 2};
+const begriffe = t => t.replace(/\([^)]*\)/g, ' ').split(/[,;]/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+// Umkehrverzeichnis: Begriff in de/fr/en -> Einträge, in denen er eine eigene Übersetzung ist
+function umkehr(l) {
+  LOD.um ||= {}; if (LOD.um[l]) return LOD.um[l]; const m = new Map();
+  LOD.d.forEach((e, i) => e[6].forEach((b, n) => { if (!b[3]) begriffe(b[SP[l]]).forEach((t, k) => { const x = norm(t), a = m.get(x) || []; if (!a.some(y => y.i === i)) a.push({i, rang: n * 10 + k}); m.set(x, a); }); }));
+  return LOD.um[l] = m;
+}
+const istHaupt = e => /SUBST/.test(e[3]);
+function lbEintraege(w) {
+  const l = (LOD.form.get(norm(w)) || []).map(i => LOD.d[i]), g = genau(w), genauer = l.filter(e => genau(e[1]) === g || e[5].split(' ').some(f => genau(f) === g)), a = genauer.length ? genauer : l, gross = a.filter(e => /^\p{Lu}/u.test(e[1]) === /^\p{Lu}/u.test(w));
+  return gross.length ? gross : a;
+}
+// Einzelnes Wort: Vorschläge aus dem Wörterbuch, beste zuerst
+function ausWoerterbuch(text, von, nach) {
+  const w = text.trim().replace(/[.!?]+$/, '').replace(/^(?:d['’]|de |den |dat |der |die |das |ein |eine |en |eng |e |le |la |les |l['’]|un |une |the |a |an )(?=\p{L}{3})/iu, '').trim();
+  if (!w || w.length > 40) return null;
+  if (von === 'lb') {
+    if (/\s/.test(w)) return null; const e = lbEintraege(w); if (!e.length) return null;
+    return {t: [...new Set(e.flatMap(x => x[6].filter(b => !b[3])).flatMap(b => begriffe(b[SP[nach]])))], auch: norm(e.flatMap(x => x[6].filter(b => b[3]).map(b => b[SP[nach]])).join(' ')).split(/[^\p{L}]+/u), grund: e.some(x => genau(x[1]) === genau(w) || istHaupt(x))};
+  }
+  const a = umkehr(von).get(norm(w)); if (!a) return null;
+  return {t: [...new Set([...a].sort((x, y) => x.rang - y.rang).map(x => LOD.d[x.i][1].replace(/^-|-$/g, '')))], grund: true};
+}
+const stamm = t => { const n = norm(t); return n.slice(0, Math.max(4, Math.ceil(n.length * .7))); };
+// Satz: eindeutige Hauptwörter, deren Übersetzung im Ergebnis fehlt
+function fehlende(text, aus, von, nach) {
+  const ziel = ' ' + norm(aus), tausch = [];
+  for (const w of new Set(text.replace(/\b[dDlL]['’]/g, ' ').match(/\p{L}[\p{L}-]{3,}/gu) || [])) {
+    if (von === 'lb') {
+      if (!/^\p{Lu}/u.test(w)) continue; const e = lbEintraege(w); if (e.length !== 1 || !istHaupt(e[0])) continue;
+      const b = e[0][6].filter(x => !x[3]); if (b.length !== 1) continue; const t = begriffe(b[0][SP[nach]]); if (!t.length || t.some(x => x.split(' ').some(y => y.length > 3 && ziel.includes(stamm(y))) || ziel.includes(stamm(x)))) continue;
+      tausch.push([w, t[0]]);
+    } else {
+      if (von === 'de' && !/^\p{Lu}/u.test(w)) continue; const a = umkehr(von).get(norm(w)); if (!a || a.length > 3) continue; const e = a.map(x => LOD.d[x.i]);
+      if (!e.every(istHaupt) || e.some(x => [x[1], ...x[5].split(' ')].some(f => f && ziel.includes(stamm(f)))) || (e.length > 1 && a.filter(x => x.rang === 0).length !== 1)) continue;
+      tausch.push([w, LOD.d[(a.find(x => x.rang === 0) || a[0]).i][1]]);
+    }
+  }
+  return tausch.slice(0, 4);
+}
+async function mitKontrolle(st, von, nach, signal) {
+  await lod().catch(() => {});
+  const wb = LOD && !/\s/.test(st.trim().replace(/^\S{1,4}\s/, '')) ? ausWoerterbuch(st, von, nach) : null;
+  let e; try { e = await mymemory(st, von, nach, signal); } catch (f) { if (wb?.t.length && !signal?.aborted) return {t: wb.t[0], alt: wb.t.slice(1, 5)}; throw f; }
+  if (!LOD) return e;
+  if (wb?.t.length) {
+    const kern = norm(e.t.replace(/[.!?]+$/, '')), passt = wb.t.some(t => kern === norm(t) || kern.split(/[\s']/).includes(norm(t))) || wb.auch?.includes(kern);
+    if (!passt && wb.grund) return {t: wb.t[0], alt: wb.t.slice(1, 5)};
+    return {t: e.t, alt: [...new Set([...e.alt, ...wb.t])].filter(t => norm(t) !== kern).slice(0, 5)};
+  }
+  const tausch = fehlende(st, e.t, von, nach); if (!tausch.length) return e;
+  let neu = st; for (const [a, b] of tausch) neu = neu.replace(new RegExp('(?<![\\p{L}])' + a + '(?![\\p{L}])', 'gu'), b);
+  try { const f = await mymemory(neu, von, nach, signal), z = norm(f.t); if (tausch.every(([, b]) => z.includes(stamm(b)))) return {t: f.t, alt: []}; } catch (f) { if (signal?.aborted) throw f; }
+  return e;
+}
 async function uebersetze(text, von, nach, signal) {
   if (von === nach || !text.trim()) return {t: text, alt: []};
   const key = [von, nach, text].join('\u0001');
@@ -130,7 +187,7 @@ async function uebersetze(text, von, nach, signal) {
       for (const st of stuecke(z)) {
         const k = ['s', von, nach, st.trim()].join('\u0001');
         let e = speicher.get(k);
-        if (!e) { e = /[\p{L}\p{N}]/u.test(st) ? await mymemory(st.trim(), von, nach, signal) : {t: st.trim(), alt: []}; speicher.set(k, e); }
+        if (!e) { e = /[\p{L}\p{N}]/u.test(st) ? await mitKontrolle(st.trim(), von, nach, signal) : {t: st.trim(), alt: []}; speicher.set(k, e); }
         s += (s ? ' ' : '') + e.t; alt = alt.length || s !== e.t ? [] : e.alt;
       }
       aus.push(s);
