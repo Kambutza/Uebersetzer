@@ -13,11 +13,12 @@
 
 | Funktion | Wo sie läuft |
 | --- | --- |
-| Übersetzen | über einen Übersetzungsdienst im Internet, der Texte dauerhaft speichert: nichts Vertrauliches eingeben |
+| Übersetzen: Deutsch, Französisch, Englisch | auf dem Gerät, nach dem ersten Laden auch offline |
+| Übersetzen: Luxemburgisch | über einen Übersetzungsdienst im Internet, der Texte dauerhaft speichert: nichts Vertrauliches eingeben |
 | Sprechen | Spracherkennung des Browsers: Deutsch, Französisch, Englisch |
 | Vorlesen | auf dem Gerät, auch Luxemburgisch |
 | Wörterbuch, Texterkennung, Verlauf | auf dem Gerät |
 
 ## Dateien
 
-`index.html`, `style.css`, `app.js` (die App), `sw.js` (offline), `daten/lod.json` (Wörterbuch, gebaut mit `tools/build_lod.py`), `texterkennung/` (Tesseract), `stimme/` (luxemburgische Stimme, gebaut mit `tools/build_stimme.py`), `replica/` (Planung), `LIZENZEN.txt`
+`index.html`, `style.css`, `app.js` (die App), `sw.js` (offline), `daten/lod.json` (Wörterbuch, gebaut mit `tools/build_lod.py`), `texterkennung/` (Tesseract), `modelle/` (Übersetzung), `stimme/` (luxemburgische Stimme, gebaut mit `tools/build_stimme.py`), `replica/` (Planung), `LIZENZEN.txt`

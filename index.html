@@ -96,7 +96,7 @@
       <label class="knopf voll">Foto aufnehmen<input type="file" id="kamera" accept="image/*" capture="environment"></label>
       <label class="knopf">Bild auswählen<input type="file" id="bild" accept="image/*"></label>
     </div>
-    <p class="leer" id="fotoLeer">Nimm ein Schild, einen Brief oder eine Speisekarte auf. Das Bild bleibt auf deinem Gerät, nur der erkannte Text wird zum Übersetzen verschickt.</p>
+    <p class="leer" id="fotoLeer">Nimm ein Schild, einen Brief oder eine Speisekarte auf. Das Bild bleibt auf deinem Gerät, nur für Luxemburgisch wird der erkannte Text verschickt.</p>
     <div class="status block" id="fotoStatus" role="status"></div>
     <div id="fotoBox" hidden>
       <div id="fotoFlaeche"><canvas id="fotoBild"></canvas><div id="fotoText"></div></div>
@@ -132,12 +132,12 @@
   <div class="dkopf"><h2 id="dlgT">Einstellungen</h2><button class="rund" id="dlgZu" aria-label="Schließen"><svg><use href="#i-weg"/></svg></button></div>
   <label class="zeile"><span>Verlauf speichern<small>Nur auf diesem Gerät</small></span><input type="checkbox" id="oVerlauf"></label>
   <label class="zeile"><span>Im Gespräch automatisch vorlesen</span><input type="checkbox" id="oLaut"></label>
-  <h3>Tageslimit</h3>
+  <h3>Tageslimit für Luxemburgisch</h3>
   <p id="verbrauch"></p>
   <label class="feld">E-Mail-Adresse für das höhere Limit (freiwillig)<input type="email" id="oMail" autocomplete="email" placeholder="name@beispiel.lu"></label>
   <p class="fein">Ohne Adresse sind 5.000 Zeichen am Tag frei, mit Adresse 50.000. Trägst du eine ein, geht sie bei jeder Übersetzung an den Übersetzungsdienst.</p>
   <h3>Was mit deinem Text passiert</h3>
-  <p class="fein">Zum Übersetzen geht dein Text an einen Übersetzungsdienst im Internet. Der speichert eingesandte Texte dauerhaft, gib also nichts Vertrauliches ein. Beim Sprechen kann dein Browser die Aufnahme an seinen eigenen Spracherkennungsdienst senden, auf dem iPhone an Apple. Wörterbuch, luxemburgische Stimme, Texterkennung auf Fotos und Verlauf laufen auf deinem Gerät.</p>
+  <p class="fein">Zwischen Deutsch, Französisch und Englisch übersetzt dein Gerät selbst, der Text bleibt bei dir. Nur für Luxemburgisch geht er an einen Übersetzungsdienst im Internet. Der speichert eingesandte Texte dauerhaft, gib dort also nichts Vertrauliches ein. Beim Sprechen kann dein Browser die Aufnahme an seinen eigenen Spracherkennungsdienst senden, auf dem iPhone an Apple. Wörterbuch, luxemburgische Stimme, Texterkennung auf Fotos und Verlauf laufen auf deinem Gerät.</p>
 </dialog>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>

@@ -15,7 +15,7 @@ const sichern = () => merke('opt', opt);
 let verlauf = lies('verlauf', []);
 
 let toastUhr;
-function toast(t) { $('toast').textContent = t; $('toast').classList.add('da'); clearTimeout(toastUhr); toastUhr = setTimeout(() => $('toast').classList.remove('da'), 3800); }
+function toast(t, ms = 3800) { $('toast').textContent = t; $('toast').classList.add('da'); clearTimeout(toastUhr); toastUhr = setTimeout(() => $('toast').classList.remove('da'), ms); }
 const el = (tag, attr = {}, ...kinder) => { const e = document.createElement(tag); for (const k in attr) k in e && k !== 'list' ? e[k] = attr[k] : e.setAttribute(k, attr[k]); e.append(...kinder.filter(x => x != null)); return e; };
 const symbol = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
 const tauscheSymbol = (b, n) => b.querySelector('use').setAttribute('href', '#i-' + n);
@@ -77,11 +77,11 @@ async function mymemory(text, von, nach, signal) {
   try { r = await holen('https://api.mymemory.translated.net/get?' + q, {signal}); j = await r.json(); }
   catch (e) {
     if (signal?.aborted) throw e;
-    throw new Fehler(navigator.onLine === false ? 'Keine Internetverbindung. Das Wörterbuch geht auch offline.' : 'Der Übersetzungsdienst antwortet nicht. Versuch es gleich noch einmal.');
+    throw new Fehler(navigator.onLine === false ? 'Für Luxemburgisch brauchst du noch Internet. Das Wörterbuch geht auch offline.' : 'Der Übersetzungsdienst antwortet nicht. Versuch es gleich noch einmal.');
   }
   const t = j.responseData?.translatedText || '';
   if (r.status === 429 || +j.responseStatus === 429 || j.quotaFinished === true || /^MYMEMORY WARNING/i.test(t))
-    throw new Fehler('Das Tageslimit ist erreicht. ' + (opt.mail ? 'Morgen geht es weiter.' : 'Mit einer E-Mail-Adresse in den Einstellungen wird es höher.'));
+    throw new Fehler('Das Tageslimit für Luxemburgisch ist erreicht. ' + (opt.mail ? 'Morgen geht es weiter.' : 'Mit einer E-Mail-Adresse in den Einstellungen wird es höher.'));
   if (+j.responseStatus !== 200 || !t) throw new Fehler('Dieser Text ließ sich nicht übersetzen.');
   verbrauch([...text].length);
   const m = (j.matches || []).filter(x => x.translation);
@@ -91,12 +91,35 @@ async function mymemory(text, von, nach, signal) {
   const alt = m.filter(x => +x.match >= .95).map(x => entwirre(x.translation).trim());
   return {t: haupt, alt: [...new Set([entwirre(t).trim(), ...alt])].filter(x => x && x !== haupt).slice(0, 4)};
 }
+/* Deutsch, Französisch, Englisch: Modelle liegen in der App und rechnen auf dem Gerät */
+let mtArbeiter = null, mtNr = 0; const mtWartet = new Map();
+const wege = (von, nach) => von === 'en' || nach === 'en' ? [von + nach] : [von + 'en', 'en' + nach];
+function lokal(zeilen, von, nach) {
+  if (!mtArbeiter) {
+    mtArbeiter = new Worker('modelle/worker.js', {type: 'module'});
+    const weg = () => { for (const [, w] of mtWartet) w[1](); mtWartet.clear(); mtArbeiter?.terminate(); mtArbeiter = null; };
+    mtArbeiter.onerror = weg;
+    mtArbeiter.onmessage = ({data: d}) => { const w = mtWartet.get(d.nr); if (!w) return; mtWartet.delete(d.nr); if (d.aus) w[0](d.aus); else { w[1](); weg(); } };
+  }
+  return new Promise((ok, nein) => { const nr = ++mtNr; mtWartet.set(nr, [ok, nein]); mtArbeiter.postMessage({nr, zeilen, von, nach}); });
+}
+async function uebersetzeLokal(text, von, nach) {
+  const da = lies('modelle', []), neu = wege(von, nach).filter(w => !da.includes(w));
+  if (neu.length) { toast(`${SPRACHEN[von].name} → ${SPRACHEN[nach].name} wird einmalig geladen (rund ${neu.length * 37} MB).`, 15000); navigator.storage?.persist?.().catch(() => {}); }
+  const zeilen = text.split('\n'), voll = zeilen.map(z => /[\p{L}]/u.test(z));
+  let aus;
+  try { aus = await lokal(zeilen.filter((z, i) => voll[i]), von, nach); }
+  catch { throw new Fehler(neu.length ? 'Diese Sprachen konnten nicht geladen werden. Beim ersten Mal brauchst du Internet.' : 'Das Übersetzen hat nicht geklappt. Versuch es noch einmal.'); }
+  if (neu.length) { merke('modelle', [...new Set([...lies('modelle', []), ...neu])]); toast('Fertig. Das geht jetzt auch ohne Internet.'); }
+  return {t: zeilen.map((z, i) => voll[i] ? aus.shift().trim() : z).join('\n'), alt: []};
+}
 async function uebersetze(text, von, nach, signal) {
   if (von === nach || !text.trim()) return {t: text, alt: []};
   const key = [von, nach, text].join('\u0001');
   if (speicher.has(key)) return speicher.get(key);
   let erg;
-  {
+  if (von !== 'lb' && nach !== 'lb') erg = await uebersetzeLokal(text, von, nach);
+  else {
     const zeilen = text.split('\n'), aus = []; let alt = [];
     for (const z of zeilen) {
       if (!/[\p{L}]/u.test(z)) { aus.push(z); continue; }

@@ -21,3 +21,10 @@ Lautschrift (stimme/lautschrift.*): piper-phonemize (MIT) mit eSpeak NG (GPL-3.0
   Quelltext: https://github.com/wide-video/piper-phonemize und https://github.com/rhasspy/espeak-ng
 
 ONNX Runtime Web (stimme/ort*): https://github.com/microsoft/onnxruntime, MIT
+
+Übersetzungsmodelle Deutsch/Französisch/Englisch (modelle/*.bin, *.spm), unverändert
+  Firefox Translations, (c) Mozilla, MPL-2.0, https://github.com/mozilla/firefox-translations-models
+  Lizenztext in modelle/LICENSE.txt
+
+Übersetzungsmotor (modelle/motor.*): Bergamot Translator, MPL-2.0
+  https://github.com/browsermt/bergamot-translator, Paket @anylang/bergamot-wasm 1.0.0
