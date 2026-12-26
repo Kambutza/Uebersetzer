@@ -123,3 +123,4 @@ dialog p{margin:6px 0}
 #live .knopf{background:#fff;color:#12201d;border-color:#fff;margin:0;min-width:132px}
 #live .knopf[aria-pressed=true]{background:#ffd34d;border-color:#ffd34d}
 #live :focus-visible{outline-color:#fff}
+#meintest{display:block;width:calc(100% - 20px);margin:4px 10px;padding:10px 12px;min-height:44px;border:0;border-radius:12px;background:color-mix(in srgb,var(--lb) 12%,transparent);text-align:left;overflow-wrap:anywhere}

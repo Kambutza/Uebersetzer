@@ -268,6 +268,66 @@ async function suche() {
 $('suche').oninput = () => { clearTimeout(sUhr); sUhr = setTimeout(suche, 160); };
 function nachschlagen(w) { $('suche').value = w; zeige('buch'); suche(); }
 
+/* ---------- Rechtschreibhilfe (auf dem Gerät) ---------- */
+const listen = {};
+async function wortliste(l) {
+  if (listen[l]) return listen[l];
+  let w;
+  if (l === 'lb') { const d = (await lod()).d, m = new Set(); for (const e of d) if (!/\s/.test(e[1])) m.add(e[1].replace(/^-|-$/g, '')); for (const e of d) if (e[5]) for (const f of e[5].split(' ')) m.add(f); w = [...m]; }
+  else { const r = await fetch(`daten/worte-${l}.txt`); if (!r.ok) throw 0; w = (await r.text()).split('\n'); }
+  const nachLaenge = []; w.forEach((x, i) => (nachLaenge[x.length] ||= []).push([x, x.toLowerCase(), norm(x), i]));
+  return listen[l] = {da: new Map(w.map((x, i) => [genau(x), i])), nachLaenge, zahl: w.length};
+}
+// Tippfehler-Abstand (Buchstabe fehlt, zu viel, vertauscht, falsch), Akzente zählen nur wenig
+function abstand(a, b, max) {
+  const n = a.length, m = b.length; let v2, v1 = Array.from({length: m + 1}, (_, i) => i);
+  for (let i = 1; i <= n; i++) {
+    const v = [i]; let klein = i;
+    for (let j = 1; j <= m; j++) {
+      let x = Math.min(v1[j] + (a[i - 1] === a[i - 2] ? .7 : 1), v[j - 1] + (b[j - 1] === b[j - 2] ? .7 : 1), v1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) x = Math.min(x, v2[j - 2] + .8);
+      v.push(x); if (x < klein) klein = x;
+    }
+    if (klein > max) return 99; v2 = v1; v1 = v;
+  }
+  return v1[m];
+}
+function besser(wort, L, l) {
+  const g = genau(wort), n = norm(wort); if (wort.length < 3 || L.da.has(g) || /^\p{Lu}{2,}$/u.test(wort)) return null;
+  if (l === 'de' && g.length > 9) for (let i = 4; i <= g.length - 4; i++) if (L.da.has(g.slice(0, i).replace(/s$/, '')) && L.da.has(g.slice(i))) return null; // zusammengesetztes Wort
+  const max = n.length < 5 ? 1 : n.length < 9 ? 1.5 : 2; let best = null, wert = 99;
+  for (let k = Math.max(2, wort.length - 2); k <= wort.length + 2; k++) for (const [x, , nx, rang] of L.nachLaenge[k] || []) {
+    const d = nx === n ? .2 : abstand(n, nx, max); if (d > max) continue;
+    const p = d + (nx[0] === n[0] ? 0 : .5) + (l === 'lb' ? (/^\p{Lu}/u.test(x) === /^\p{Lu}/u.test(wort) ? 0 : .15) + rang / L.zahl * .1 : Math.log10(rang + 10) * .16);
+    if (p < wert) { wert = p; best = x; }
+  }
+  if (!best) return null;
+  return l === 'lb' && /^\p{Lu}/u.test(best) ? best : /^\p{Lu}/u.test(wort) ? best[0].toUpperCase() + best.slice(1) : best;
+}
+// Seltene „Wörter“, die einem viel häufigeren fast gleichen, sind meist verbreitete Tippfehler (vieleicht, recieve).
+function verdaechtig(w, L) {
+  const rang = L.da.get(genau(w)), n = norm(w); if (rang === undefined || rang < 4000 || n.length < 3) return null; let best = null, wert = 99;
+  for (let k = w.length - 1; k <= w.length + 1; k++) for (const [x, , nx, i] of L.nachLaenge[k] || []) {
+    if (i > rang / 25) break; if (nx.length === n.length && nx !== n && [...nx].sort().join('') !== [...n].sort().join('')) continue;
+    const d = nx === n ? .2 : abstand(n, nx, 1); if (d <= 1 && d + Math.log10(i + 10) * .2 < wert) { wert = d + Math.log10(i + 10) * .2; best = x; }
+  }
+  return best && (/^\p{Lu}/u.test(w) ? best[0].toUpperCase() + best.slice(1) : best);
+}
+let gesichert = {};
+async function istRichtig(w, l) { await lod(); const s = gesichert[l] ||= new Set(LOD.d.flatMap(e => e[6].flatMap(b => genau(b[SP[l]]).match(/\p{L}+/gu) || []))); return s.has(genau(w)); }
+async function verbessere(text, l) {
+  const L = await wortliste(l), tippfehler = new Map(); let zahl = 0, alle = 0;
+  if (l !== 'lb') for (const w of new Set(text.match(/\p{L}+/gu) || [])) { const v = verdaechtig(w, L); if (v && !await istRichtig(w, l).catch(() => true)) tippfehler.set(w, v); }
+  const neu = text.replace(/\p{L}+(?:-\p{L}+)*/gu, (w, ort) => {
+    alle++; if (/[@/.]\p{L}*$/u.test(text.slice(0, ort)) || /^[@/]|^\.\p{L}/u.test(text.slice(ort + w.length))) return w;
+    if (l === 'lb' && (L.da.has(genau(w))))
+      return w;
+    const b = zahl < 6 && (besser(w, L, l) || tippfehler.get(w)); if (b && b !== w) { zahl++; return b; } return w;
+  });
+  // Ist fast jedes Wort unbekannt, stimmt eher die Sprache nicht.
+  return neu !== text && (alle < 3 || zahl <= alle * .6) ? neu : null;
+}
+
 /* ---------- Vorlesen ---------- */
 const audio = new Audio(); let spielKnopf = null, spielNr = 0;
 const STUMM = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
@@ -342,7 +402,7 @@ const fuelle = (sel, wert, auto) => { sel.replaceChildren(...(auto ? [el('option
 fuelle($('von'), opt.von, 'Erkennen'); fuelle($('nach'), opt.nach);
 let jetzt = {von: null, nach: opt.nach, text: '', aus: ''}, lauf = null, tUhr, vUhr;
 // Für gesprochenes Luxemburgisch gibt es auf dem Handy keine Erkennung, darum kein Mikrofon.
-const farbe = () => { $('mic').hidden = $('von').value === 'lb'; $('zielFeld').dataset.l = $('nach').value; $('aus').lang = $('nach').value; };
+const farbe = () => { $('ein').lang = $('von').value === 'auto' ? '' : $('von').value; $('mic').hidden = $('von').value === 'lb'; $('zielFeld').dataset.l = $('nach').value; $('aus').lang = $('nach').value; };
 function hoehe() { const e = $('ein'); e.style.height = 'auto'; e.style.height = Math.max(120, Math.min(e.scrollHeight, innerHeight * .4)) + 'px'; }
 function einStatus(t, f) { $('einStatus').textContent = t || ''; $('einStatus').classList.toggle('fehler', !!f); }
 function zeigeErgebnis(e) {
@@ -354,7 +414,7 @@ function zeigeErgebnis(e) {
 }
 function start(sofort) {
   clearTimeout(tUhr); lauf?.abort(); lauf = null; hoehe();
-  const text = $('ein').value; $('leeren').hidden = !text; $('einTon').disabled = !text.trim(); einStatus('');
+  const text = $('ein').value; $('leeren').hidden = !text; $('einTon').disabled = !text.trim(); $('meintest').hidden = true; einStatus('');
   if (!text.trim()) { jetzt.text = jetzt.aus = ''; clearTimeout(vUhr); zeigeErgebnis(null); return; }
   $('aus').classList.add('wartet'); tUhr = setTimeout(los, sofort ? 0 : 900);
 }
@@ -370,12 +430,17 @@ async function los() {
     const e = await uebersetze(text, von, nach, ab.signal); if (ab !== lauf) return;
     jetzt = {von, nach, text, aus: e.t}; zeigeErgebnis(e);
     clearTimeout(vUhr); vUhr = setTimeout(merkeVerlauf, 2500);
+    pruefeSchreibung(text, von, ab);
     if (von === 'lb' || nach === 'lb') zeigeWoerter(von === 'lb' ? text : e.t, ab);
   } catch (f) {
     if (ab !== lauf) return; jetzt.aus = ''; zeigeErgebnis(null);
     einStatus(f instanceof Fehler ? f.message : 'Das hat nicht geklappt. Versuch es noch einmal.', true);
     if (von === 'lb' || !/\s/.test(text)) zeigeWoerter(text, ab, true);
   }
+}
+async function pruefeSchreibung(text, von, ab) {
+  if (text.length > 600) return;
+  try { const n = await verbessere(text, von); if (ab !== lauf || !n) return; const b = $('meintest'); b.replaceChildren('Meintest du: ', el('b', {textContent: n, lang: von})); b.hidden = false; b.onclick = () => { b.hidden = true; $('ein').value = n; start(true); }; } catch {}
 }
 async function zeigeWoerter(lb, ab, suchen) {
   try { await lod(); } catch { return; } if (ab !== lauf) return;

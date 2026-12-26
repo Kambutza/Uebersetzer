@@ -28,3 +28,6 @@ ONNX Runtime Web (stimme/ort*): https://github.com/microsoft/onnxruntime, MIT
 
 Übersetzungsmotor (modelle/motor.*): Bergamot Translator, MPL-2.0
   https://github.com/browsermt/bergamot-translator, Paket @anylang/bergamot-wasm 1.0.0
+
+Wortlisten der Rechtschreibhilfe (daten/worte-*.txt), gekürzt aus wordfreq von Robyn Speer
+  https://github.com/rspeer/wordfreq, CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
