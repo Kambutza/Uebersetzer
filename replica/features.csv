@@ -7,7 +7,7 @@ Diktat,sprache,must,yes,yes,DE FR EN
 Vorlesen,sprache,must,yes,yes,alle vier Sprachen auf dem Gerät
 Gespräch zu zweit,gespraech,must,,yes,eigener Wunsch
 Foto übersetzen,foto,must,yes,yes,Texterkennung auf dem Gerät
-Live-Kamera,foto,could,yes,no,
+Live-Kamera,foto,could,yes,yes,Texterkennung auf dem Gerät
 Wörterbuch,woerter,should,yes,yes,LOD
 Verlauf und Gemerktes,verlauf,must,yes,yes,
 Luxemburgisch,sprachen,must,,yes,

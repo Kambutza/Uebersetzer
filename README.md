@@ -5,6 +5,7 @@
 - **Text:** eintippen, Sprache wird erkannt, Übersetzung mit Vorschlägen
 - **Sprechen** auf Deutsch, Französisch und Englisch, **Vorlesen** in allen vier Sprachen
 - **Gespräch:** zwei Hälften auf einem Handy, die obere steht für dein Gegenüber richtig herum
+- **Live-Kamera:** Kamera auf einen Text halten, die Übersetzung erscheint darüber
 - **Foto:** Text auf Schildern, Briefen und Speisekarten übersetzen
 - **Wörter:** 27.883 luxemburgische Wörter, auch offline
 - **Verlauf** und gemerkte Übersetzungen, nur auf dem eigenen Gerät

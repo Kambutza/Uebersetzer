@@ -393,7 +393,7 @@ fuelle($('fVon'), opt.fVon, 'Erkennen'); fuelle($('fNach'), opt.fNach);
 $('fVon').onchange = () => { opt.fVon = $('fVon').value; sichern(); if (foto) leseFoto(); };
 $('fNach').onchange = () => { opt.fNach = $('fNach').value; sichern(); if (foto) fotoUebersetzen(); };
 let foto = null, fNr = 0, ocr = null;
-const fStatus = (t, f) => { $('fotoStatus').textContent = t; $('fotoStatus').classList.toggle('fehler', !!f); };
+const fStatus = (t, f) => { if (live) { if (!live.texte) lStatus(t); return; } $('fotoStatus').textContent = t; $('fotoStatus').classList.toggle('fehler', !!f); };
 const skript = src => new Promise((ok, nein) => document.head.append(el('script', {src, onload: ok, onerror: nein})));
 async function leser(l) {
   if (ocr?.l === l) return ocr.w;
@@ -414,6 +414,7 @@ for (const i of ['kamera', 'bild']) $(i).onchange = async e => {
 };
 // Große Überschriften bekommen manchmal zu Unrecht die Sicherheit 0, Bildrauschen dagegen enthält kaum echte Wörter.
 const lesbar = t => { const z = t.replace(/\s/g, ''); return /\p{L}{4}/u.test(z) && (z.match(/\p{L}/gu) || []).length / z.length > .85; };
+const absaetze = data => (data.blocks || []).flatMap(b => b.paragraphs).filter(p => /[\p{L}]{2}/u.test(p.text) && (p.confidence > 45 || lesbar(p.text))).map(p => ({q: p.text.trim().replace(/[-¬]\n(?=\p{Ll})/gu, '').replace(/\s*\n\s*/g, ' '), box: p.bbox, zeilen: p.lines.length}));
 async function leseFoto() {
   const nr = ++fNr; $('fotoText').replaceChildren(); $('fotoListe').replaceChildren(); $('fotoUm').hidden = $('fotoKopie').hidden = true; fStatus('Texterkennung wird geladen …');
   try {
@@ -421,10 +422,13 @@ async function leseFoto() {
     let data = await lesen(auto ? 'deu+fra+eng' : SPRACHEN[opt.fVon].ocr); if (nr !== fNr) return;
     // Erst die Sprache erkennen, dann mit nur dieser Sprache genauer lesen.
     if (auto && data.text.trim()) { data = await lesen(SPRACHEN[erkenne(data.text) || 'de'].ocr); if (nr !== fNr) return; }
-    foto.abs = (data.blocks || []).flatMap(b => b.paragraphs).filter(p => /[\p{L}]{2}/u.test(p.text) && (p.confidence > 45 || lesbar(p.text))).map(p => ({q: p.text.trim().replace(/[-¬]\n(?=\p{Ll})/gu, '').replace(/\s*\n\s*/g, ' '), box: p.bbox, zeilen: p.lines.length}));
+    foto.abs = absaetze(data);
   } catch { if (nr === fNr) fStatus('Die Texterkennung konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.', true); return; }
   if (!foto.abs.length) { fStatus('Kein Text gefunden. Geh näher heran und halte das Handy ruhig.', true); return; }
   fotoUebersetzen(nr);
+}
+function legeAuf(abs, ebene, c, nach) {
+  ebene.replaceChildren(...abs.filter(a => a.z).map(a => { const {x0, y0, x1, y1} = a.box, d = el('div', {textContent: a.z, lang: nach}); d.style.cssText = `left:${x0 / c.width * 100}%;top:${y0 / c.height * 100}%;width:${(x1 - x0) / c.width * 100}%;min-height:${(y1 - y0) / c.height * 100}%`; return d; }));
 }
 async function fotoUebersetzen(nr = ++fNr) {
   const alle = foto.abs.map(a => a.q).join(' '), von = opt.fVon === 'auto' ? erkenne(alle) || 'de' : opt.fVon; let nach = opt.fNach;
@@ -435,18 +439,89 @@ async function fotoUebersetzen(nr = ++fNr) {
     fStatus('');
   } catch (f) { if (nr !== fNr) return; fStatus(f instanceof Fehler ? f.message : 'Das hat nicht geklappt.', true); }
   const c = $('fotoBild');
-  $('fotoText').replaceChildren(...foto.abs.filter(a => a.z).map(a => { const {x0, y0, x1, y1} = a.box, d = el('div', {textContent: a.z, lang: nach}); d.style.cssText = `left:${x0 / c.width * 100}%;top:${y0 / c.height * 100}%;width:${(x1 - x0) / c.width * 100}%;min-height:${(y1 - y0) / c.height * 100}%`; return d; }));
+  legeAuf(foto.abs, $('fotoText'), c, nach);
   passeAn();
   $('fotoListe').replaceChildren(...foto.abs.map(a => el('div', {className: 'absatz'}, el('p', {textContent: a.q, lang: von}), a.z ? el('p', {textContent: a.z, lang: nach}) : null)));
   $('fotoUm').hidden = $('fotoKopie').hidden = !foto.abs.some(a => a.z); $('fotoText').hidden = false; $('fotoUm').textContent = 'Original zeigen';
 }
-function passeAn() {
-  const c = $('fotoBild'), breit = $('fotoFlaeche').clientWidth; if (!breit || !foto) return; const m = breit / c.width; let i = 0;
-  for (const a of foto.abs) { if (!a.z) continue; const d = $('fotoText').children[i++], h = (a.box.y1 - a.box.y0) * m; let g = Math.max(7, h / a.zeilen * .95); d.style.fontSize = g + 'px'; while (g > 7 && (d.scrollHeight > h + 2 || d.scrollWidth > d.clientWidth + 1)) d.style.fontSize = (g -= .5) + 'px'; }
+function passeAn() { if (foto) einpassen(foto.abs, $('fotoText'), $('fotoFlaeche').clientWidth / $('fotoBild').width); }
+function einpassen(abs, ebene, m) {
+  if (!m) return; let i = 0;
+  for (const a of abs) { if (!a.z) continue; const d = ebene.children[i++], h = (a.box.y1 - a.box.y0) * m; let g = Math.max(7, h / a.zeilen * .95); d.style.fontSize = g + 'px'; while (g > 7 && (d.scrollHeight > h + 2 || d.scrollWidth > d.clientWidth + 1)) d.style.fontSize = (g -= .5) + 'px'; }
 }
 addEventListener('resize', passeAn);
 $('fotoUm').onclick = () => { const t = $('fotoText'); t.hidden = !t.hidden; $('fotoUm').textContent = t.hidden ? 'Übersetzung zeigen' : 'Original zeigen'; };
 $('fotoKopie').onclick = () => kopiere(foto.abs.map(a => a.z).filter(Boolean).join('\n\n'));
+
+/* ---------- Live-Kamera ---------- */
+let live = null; const lStatus = t => { $('liveStatus').textContent = t; };
+// Die Texterkennung liest denselben Text nie ganz gleich: ähnliche Absätze behalten ihre Übersetzung.
+const paare = t => { const s = norm(t).replace(/[^\p{L}\p{N}]/gu, ''), m = new Set(); for (let i = 0; i + 1 < s.length; i++) m.add(s.slice(i, i + 2)); return m; };
+function gleich(a, b) { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return 2 * n / (a.size + b.size); }
+async function liveAn() {
+  still(); const l = live = {texte: 0, bekannt: [], fest: false, sprache: opt.fVon === 'auto' ? null : opt.fVon};
+  $('live').hidden = false; $('liveText').replaceChildren(); $('liveHalt').setAttribute('aria-pressed', 'false'); $('liveHalt').textContent = 'Festhalten'; $('liveLicht').hidden = true; $('liveLicht').setAttribute('aria-pressed', 'false'); livePaar(); lStatus('Kamera startet …');
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw 0;
+    const strom = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+    if (live !== l) { strom.getTracks().forEach(t => t.stop()); return; }
+    l.strom = strom; $('liveVideo').srcObject = strom; await $('liveVideo').play();
+    $('liveLicht').hidden = !strom.getVideoTracks()[0].getCapabilities?.().torch;
+  } catch (e) { if (live !== l) return; liveAus(); $('fotoStatus').classList.add('fehler'); $('fotoStatus').textContent = e?.name === 'NotAllowedError' ? 'Die Kamera ist gesperrt. Erlaube sie in den Einstellungen deines Browsers.' : 'Die Kamera lässt sich hier nicht öffnen. Nimm stattdessen ein Foto auf.'; return; }
+  $('fotoStatus').textContent = ''; lStatus('Halte die Kamera ruhig auf einen Text.'); liveBewegung(l); liveLesen(l);
+}
+const livePaar = () => { $('livePaar').textContent = `${live.sprache ? SPRACHEN[live.sprache].name : 'Erkennen'} → ${SPRACHEN[opt.fNach].name}`; };
+function liveAus() { if (!live) return; live.strom?.getTracks().forEach(t => t.stop()); live = null; $('liveVideo').srcObject = null; $('live').hidden = true; }
+// Sichtbarer Ausschnitt des Kamerabilds (das Video füllt den Schirm und wird beschnitten)
+function liveBild(c, breite) {
+  const v = $('liveVideo'), B = $('live').clientWidth, H = $('live').clientHeight, m = Math.max(B / v.videoWidth, H / v.videoHeight), b = B / m, h = H / m;
+  c.width = Math.round(breite); c.height = Math.round(breite * H / B);
+  c.getContext('2d', {willReadFrequently: true}).drawImage(v, (v.videoWidth - b) / 2, (v.videoHeight - h) / 2, b, h, 0, 0, c.width, c.height); return c;
+}
+const probeBild = el('canvas'), leseBild = el('canvas');
+async function liveBewegung(l) {
+  let alt = null;
+  while (live === l) {
+    if (!l.fest && $('liveVideo').videoWidth) {
+      const c = liveBild(probeBild, 48), p = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let u = 0, n = p.length / 4, hell = 0;
+      if (alt?.length === p.length) { let s = 0; for (let i = 0; i < p.length; i += 4) { s += p[i + 1] - alt[i + 1]; } hell = s / n; for (let i = 0; i < p.length; i += 4) u += Math.abs(p[i + 1] - alt[i + 1] - hell); u /= n; }
+      alt = p; l.unruhe = u; if (u > 7) { l.bewegtUm = performance.now(); $('liveText').classList.add('bewegt'); }
+    }
+    await new Promise(f => setTimeout(f, 160));
+  }
+}
+async function liveLesen(l) {
+  while (live === l) {
+    await new Promise(f => setTimeout(f, 120));
+    if (live !== l) return; if (l.fest || document.hidden || performance.now() - (l.bewegtUm || 0) < 350) continue;
+    const von0 = performance.now();
+    try {
+      const c = liveBild(leseBild, Math.min(1100, $('live').clientWidth * Math.min(3, devicePixelRatio || 1)));
+      const {data} = await (await leser(l.sprache ? SPRACHEN[l.sprache].ocr : 'deu+fra+eng')).recognize(c, {}, {text: true, blocks: true});
+      if (live !== l) return; if (l.fest || (l.bewegtUm || 0) > von0) continue;
+      const abs = absaetze(data);
+      if (!abs.length) { l.leer = (l.leer || 0) + 1; if (l.leer > 1) { $('liveText').replaceChildren(); lStatus('Kein Text zu sehen. Geh näher heran.'); } continue; }
+      l.leer = 0;
+      if (!l.sprache) { const e = erkenne(abs.map(a => a.q).join(' ')); if (!e) { lStatus('Sprache noch unklar. Zeig etwas mehr Text.'); continue; } l.sprache = e; if (e === opt.fNach) { opt.fNach = e === 'de' ? 'lb' : 'de'; $('fNach').value = opt.fNach; sichern(); } livePaar(); if (e === 'lb') continue; }
+      const nach = opt.fNach, imNetz = l.sprache === 'lb' || nach === 'lb';
+      for (const a of abs) {
+        const p = paare(a.q); let k = null, best = .8; for (const x of l.bekannt) { const g = gleich(p, x.p); if (g > best) { best = g; k = x; } }
+        if (!k) { k = {p, q: a.q, n: 0}; l.bekannt.push(k); if (l.bekannt.length > 80) l.bekannt.shift(); }
+        k.n++;
+        // Für Luxemburgisch zählt jedes Zeichen beim Tageslimit: erst übersetzen, wenn der Text zweimal gleich gelesen wurde.
+        if (!k.z && (!imNetz || k.n > 1)) { if (!l.texte) lStatus('Wird übersetzt …'); k.z = (await uebersetze(a.q, l.sprache, nach)).t; if (live !== l) return; }
+        a.z = k.z;
+      }
+      if (l.fest || (l.bewegtUm || 0) > von0) continue;
+      if (abs.some(a => a.z)) { l.texte++; l.abs = abs; legeAuf(abs, $('liveText'), c, nach); einpassen(abs, $('liveText'), $('live').clientWidth / c.width); $('liveText').classList.remove('bewegt'); lStatus(''); }
+    } catch (f) { if (live !== l) return; lStatus(f instanceof Fehler ? f.message : 'Das Lesen hat nicht geklappt.'); await new Promise(g => setTimeout(g, 4000)); }
+  }
+}
+$('liveAn').onclick = liveAn; $('liveZu').onclick = liveAus;
+$('liveHalt').onclick = () => { if (!live) return; live.fest = !live.fest; const v = $('liveVideo'); live.fest ? v.pause() : v.play(); $('liveHalt').setAttribute('aria-pressed', live.fest); $('liveHalt').textContent = live.fest ? 'Weiter' : 'Festhalten'; };
+$('liveLicht').onclick = async () => { const b = $('liveLicht'), an = b.getAttribute('aria-pressed') !== 'true'; try { await live.strom.getVideoTracks()[0].applyConstraints({advanced: [{torch: an}]}); b.setAttribute('aria-pressed', an); } catch { b.hidden = true; } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) liveAus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') liveAus(); });
 
 /* ---------- Einstellungen ---------- */
 function einstellungen() {
@@ -470,6 +545,6 @@ function zeige(s) {
   if (s === 'buch') suche(); if (s === 'uhr') zeigeVerlauf(); if (s === 'foto') passeAn();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => zeige(b.dataset.s));
-addEventListener('pagehide', () => { hoert?.stopp(); still(); });
+addEventListener('pagehide', () => { hoert?.stopp(); still(); liveAus(); });
 farbe(); start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(() => {});

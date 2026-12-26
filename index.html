@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <svg hidden>
@@ -92,11 +92,12 @@
       <span class="pfeil" aria-hidden="true">→</span>
       <label class="wahl"><span class="vh">Zielsprache</span><select id="fNach"></select></label>
     </div>
+    <button class="knopf voll breit" id="liveAn"><svg><use href="#i-foto"/></svg>Live übersetzen</button>
     <div class="fotoknoepfe">
-      <label class="knopf voll">Foto aufnehmen<input type="file" id="kamera" accept="image/*" capture="environment"></label>
+      <label class="knopf">Foto aufnehmen<input type="file" id="kamera" accept="image/*" capture="environment"></label>
       <label class="knopf">Bild auswählen<input type="file" id="bild" accept="image/*"></label>
     </div>
-    <p class="leer" id="fotoLeer">Nimm ein Schild, einen Brief oder eine Speisekarte auf. Das Bild bleibt auf deinem Gerät, nur für Luxemburgisch wird der erkannte Text verschickt.</p>
+    <p class="leer" id="fotoLeer">Halte die Kamera live auf ein Schild oder eine Speisekarte, oder nimm ein Foto auf. Das Bild bleibt auf deinem Gerät, nur für Luxemburgisch wird der erkannte Text verschickt.</p>
     <div class="status block" id="fotoStatus" role="status"></div>
     <div id="fotoBox" hidden>
       <div id="fotoFlaeche"><canvas id="fotoBild"></canvas><div id="fotoText"></div></div>
@@ -128,6 +129,13 @@
   <button data-s="uhr"><svg><use href="#i-uhr"/></svg>Verlauf</button>
 </nav>
 
+<div id="live" hidden role="dialog" aria-label="Live übersetzen">
+  <video id="liveVideo" playsinline muted autoplay></video>
+  <div id="liveText"></div>
+  <div class="liveoben"><span id="livePaar"></span><button class="rund" id="liveZu" aria-label="Schließen"><svg><use href="#i-weg"/></svg></button></div>
+  <div class="liveunten"><div id="liveStatus" role="status"></div><div class="liveknoepfe"><button class="knopf" id="liveLicht" aria-pressed="false" hidden>Licht</button><button class="knopf" id="liveHalt" aria-pressed="false">Festhalten</button></div></div>
+</div>
+
 <dialog id="dlg" aria-labelledby="dlgT">
   <div class="dkopf"><h2 id="dlgT">Einstellungen</h2><button class="rund" id="dlgZu" aria-label="Schließen"><svg><use href="#i-weg"/></svg></button></div>
   <label class="zeile"><span>Verlauf speichern<small>Nur auf diesem Gerät</small></span><input type="checkbox" id="oVerlauf"></label>
@@ -140,6 +148,6 @@
   <p class="fein">Zwischen Deutsch, Französisch und Englisch übersetzt dein Gerät selbst, der Text bleibt bei dir. Nur für Luxemburgisch geht er an einen Übersetzungsdienst im Internet. Der speichert eingesandte Texte dauerhaft, gib dort also nichts Vertrauliches ein. Beim Sprechen kann dein Browser die Aufnahme an seinen eigenen Spracherkennungsdienst senden, auf dem iPhone an Apple. Wörterbuch, luxemburgische Stimme, Texterkennung auf Fotos und Verlauf laufen auf deinem Gerät.</p>
 </dialog>
 <div id="toast" role="status"></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
