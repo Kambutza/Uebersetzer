@@ -393,8 +393,9 @@ malePaar();
 
 /* ---------- Seite: Foto ---------- */
 fuelle($('fVon'), opt.fVon, 'Erkennen'); fuelle($('fNach'), opt.fNach);
-$('fVon').onchange = () => { opt.fVon = $('fVon').value; sichern(); if (foto) leseFoto(); };
-$('fNach').onchange = () => { opt.fNach = $('fNach').value; sichern(); if (foto) fotoUebersetzen(); };
+const andere = l => l === 'de' ? 'fr' : 'de';
+$('fVon').onchange = () => { opt.fVon = $('fVon').value; if (opt.fVon === opt.fNach) $('fNach').value = opt.fNach = andere(opt.fVon); sichern(); if (foto) leseFoto(); };
+$('fNach').onchange = () => { opt.fNach = $('fNach').value; if (opt.fNach === opt.fVon) $('fVon').value = opt.fVon = andere(opt.fNach); sichern(); if (foto) fotoUebersetzen(); };
 let foto = null, fNr = 0, ocr = null;
 const fStatus = (t, f) => { if (live) { if (!live.texte) lStatus(t); return; } $('fotoStatus').textContent = t; $('fotoStatus').classList.toggle('fehler', !!f); };
 const skript = src => new Promise((ok, nein) => document.head.append(el('script', {src, onload: ok, onerror: nein})));
@@ -463,7 +464,7 @@ const paare = t => { const s = norm(t).replace(/[^\p{L}\p{N}]/gu, ''), m = new S
 function gleich(a, b) { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return 2 * n / (a.size + b.size); }
 async function liveAn() {
   still(); const l = live = {texte: 0, bekannt: [], fest: false, sprache: opt.fVon === 'auto' ? null : opt.fVon};
-  $('live').hidden = false; $('liveText').replaceChildren(); $('liveHalt').setAttribute('aria-pressed', 'false'); $('liveHalt').textContent = 'Festhalten'; $('liveLicht').hidden = true; $('liveLicht').setAttribute('aria-pressed', 'false'); livePaar(); lStatus('Kamera startet …');
+  $('live').hidden = false; $('liveText').replaceChildren(); $('liveText').style.transform = ''; $('liveText').classList.remove('bewegt'); $('liveHalt').setAttribute('aria-pressed', 'false'); $('liveHalt').textContent = 'Festhalten'; $('liveLicht').hidden = true; $('liveLicht').setAttribute('aria-pressed', 'false'); livePaar(); lStatus('Kamera startet …');
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw 0;
     const strom = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
@@ -482,28 +483,50 @@ function liveBild(c, breite) {
   c.getContext('2d', {willReadFrequently: true}).drawImage(v, (v.videoWidth - b) / 2, (v.videoHeight - h) / 2, b, h, 0, 0, c.width, c.height); return c;
 }
 const probeBild = el('canvas'), leseBild = el('canvas');
+// Verfolgt, wohin sich das Bild seit einer Aufnahme verschoben hat, damit die Übersetzung am Text bleibt.
+const PB = 80;
+function graubild() {
+  const c = liveBild(probeBild, PB * 2), w = PB, h = c.height >> 1, p = c.getContext('2d').getImageData(0, 0, w * 2, h * 2).data, g = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * 2 * w * 2 + x * 2) * 4 + 1, b = a + w * 8; g[y * w + x] = (p[a] + p[a + 4] + p[b] + p[b + 4]) / 4; }
+  return {g, w, h};
+}
+function aehnlich(a, b, dx, dy) {
+  const {w, h} = a, x0 = Math.max(0, -dx), x1 = Math.min(w, w - dx), y0 = Math.max(0, -dy), y1 = Math.min(h, h - dy); let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
+  if (x1 - x0 < w / 3 || y1 - y0 < h / 3) return -1;
+  for (let y = y0; y < y1; y += 2) for (let x = x0 + (y >> 1 & 1); x < x1; x += 2) { const p = a.g[y * w + x], q = b.g[(y + dy) * w + x + dx]; n++; sa += p; sb += q; aa += p * p; bb += q * q; ab += p * q; }
+  const va = aa - sa * sa / n, vb = bb - sb * sb / n; return va < 1 || vb < 1 ? 0 : (ab - sa * sb / n) / Math.sqrt(va * vb);
+}
+function verfolge(z, bild) {
+  if (!z || z.weg) return; if (z.bild.h !== bild.h) { z.weg = true; return; }
+  let bx = z.dx, by = z.dy, best = aehnlich(z.bild, bild, bx, by);
+  for (const schritt of [4, 2, 1]) { const mx = bx, my = by, weit = schritt === 4 ? 2 : 1; for (let a = -weit; a <= weit; a++) for (let b = -weit; b <= weit; b++) { if (!a && !b) continue; const v = aehnlich(z.bild, bild, mx + a * schritt, my + b * schritt); if (v > best) { best = v; bx = mx + a * schritt; by = my + b * schritt; } } }
+  z.dx = bx; z.dy = by; z.schlecht = best < .45 ? (z.schlecht || 0) + 1 : 0; if (z.schlecht > 3) z.weg = true;
+  // Zwischen den Bildpunkten schätzen, damit es nicht ruckelt
+  const fein = (l, r) => { const n = l + r - 2 * best; return n < 0 ? Math.max(-.5, Math.min(.5, (l - r) / (2 * n))) : 0; };
+  z.fx = bx + fein(aehnlich(z.bild, bild, bx - 1, by), aehnlich(z.bild, bild, bx + 1, by)); z.fy = by + fein(aehnlich(z.bild, bild, bx, by - 1), aehnlich(z.bild, bild, bx, by + 1));
+}
+const neueSpur = bild => ({bild, dx: 0, dy: 0, fx: 0, fy: 0});
+function schiebe(l) {
+  const t = $('liveText'), z = l.spur; if (!z) return; t.classList.toggle('bewegt', !!z.weg);
+  const m = $('live').clientWidth / PB; t.style.transform = `translate(${(z.fx * m).toFixed(1)}px,${(z.fy * m).toFixed(1)}px)`;
+}
 async function liveBewegung(l) {
-  let alt = null;
   while (live === l) {
-    if (!l.fest && $('liveVideo').videoWidth) {
-      const c = liveBild(probeBild, 48), p = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let u = 0, n = p.length / 4, hell = 0;
-      if (alt?.length === p.length) { let s = 0; for (let i = 0; i < p.length; i += 4) { s += p[i + 1] - alt[i + 1]; } hell = s / n; for (let i = 0; i < p.length; i += 4) u += Math.abs(p[i + 1] - alt[i + 1] - hell); u /= n; }
-      alt = p; l.unruhe = u; if (u > 7) { l.bewegtUm = performance.now(); $('liveText').classList.add('bewegt'); }
-    }
-    await new Promise(f => setTimeout(f, 160));
+    if (!l.fest && $('liveVideo').videoWidth) { const b = graubild(); verfolge(l.spur, b); verfolge(l.neu, b); schiebe(l); }
+    await new Promise(f => setTimeout(f, 60));
   }
 }
 async function liveLesen(l) {
   while (live === l) {
     await new Promise(f => setTimeout(f, 120));
-    if (live !== l) return; if (l.fest || document.hidden || performance.now() - (l.bewegtUm || 0) < 350) continue;
-    const von0 = performance.now();
+    if (live !== l) return; if (l.fest || document.hidden || !$('liveVideo').videoWidth) continue;
     try {
-      const c = liveBild(leseBild, Math.min(1100, $('live').clientWidth * Math.min(3, devicePixelRatio || 1)));
+      const c = liveBild(leseBild, Math.min(960, $('live').clientWidth * Math.min(3, devicePixelRatio || 1))), spur = l.neu = neueSpur(graubild());
       const {data} = await (await leser(l.sprache ? SPRACHEN[l.sprache].ocr : 'deu+fra+eng')).recognize(c, {}, {text: true, blocks: true});
-      if (live !== l) return; if (l.fest || (l.bewegtUm || 0) > von0) continue;
+      if (live !== l) return; if (l.fest) continue;
+      if (spur.weg) { if (!l.texte || l.spur?.weg) lStatus('Halte die Kamera etwas ruhiger.'); continue; }
       const abs = absaetze(data);
-      if (!abs.length) { l.leer = (l.leer || 0) + 1; if (l.leer > 1) { $('liveText').replaceChildren(); lStatus('Kein Text zu sehen. Geh näher heran.'); } continue; }
+      if (!abs.length) { l.leer = (l.leer || 0) + 1; if (l.leer > 1) { $('liveText').replaceChildren(); l.spur = null; lStatus('Kein Text zu sehen. Geh näher heran.'); } continue; }
       l.leer = 0;
       if (!l.sprache) { const e = erkenne(abs.map(a => a.q).join(' ')); if (!e) { lStatus('Sprache noch unklar. Zeig etwas mehr Text.'); continue; } l.sprache = e; if (e === opt.fNach) { opt.fNach = e === 'de' ? 'lb' : 'de'; $('fNach').value = opt.fNach; sichern(); } livePaar(); if (e === 'lb') continue; }
       const nach = opt.fNach, imNetz = l.sprache === 'lb' || nach === 'lb';
@@ -515,15 +538,15 @@ async function liveLesen(l) {
         if (!k.z && (!imNetz || k.n > 1)) { if (!l.texte) lStatus('Wird übersetzt …'); k.z = (await uebersetze(a.q, l.sprache, nach)).t; if (live !== l) return; }
         a.z = k.z;
       }
-      if (l.fest || (l.bewegtUm || 0) > von0) continue;
-      if (abs.some(a => a.z)) { l.texte++; l.abs = abs; legeAuf(abs, $('liveText'), c, nach); einpassen(abs, $('liveText'), $('live').clientWidth / c.width); $('liveText').classList.remove('bewegt'); lStatus(''); }
-    } catch (f) { if (live !== l) return; lStatus(f instanceof Fehler ? f.message : 'Das Lesen hat nicht geklappt.'); await new Promise(g => setTimeout(g, 4000)); }
+      if (l.fest || spur.weg) continue;
+      if (abs.some(a => a.z)) { l.texte++; l.abs = abs; legeAuf(abs, $('liveText'), c, nach); einpassen(abs, $('liveText'), $('live').clientWidth / c.width); l.spur = spur; schiebe(l); lStatus(''); }
+    } catch (f) { if (live !== l) return; lStatus(f instanceof Fehler ? f.message : 'Das Lesen hat nicht geklappt: ' + String(f?.message || f).slice(0, 90)); await new Promise(g => setTimeout(g, 4000)); }
   }
 }
 $('liveAn').onclick = liveAn; $('liveZu').onclick = liveAus;
 $('liveHalt').onclick = () => { if (!live) return; live.fest = !live.fest; const v = $('liveVideo'); live.fest ? v.pause() : v.play(); $('liveHalt').setAttribute('aria-pressed', live.fest); $('liveHalt').textContent = live.fest ? 'Weiter' : 'Festhalten'; };
 $('liveLicht').onclick = async () => { const b = $('liveLicht'), an = b.getAttribute('aria-pressed') !== 'true'; try { await live.strom.getVideoTracks()[0].applyConstraints({advanced: [{torch: an}]}); b.setAttribute('aria-pressed', an); } catch { b.hidden = true; } };
-document.addEventListener('visibilitychange', () => { if (document.hidden) liveAus(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && live?.strom) liveAus(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') liveAus(); });
 
 /* ---------- Einstellungen ---------- */
