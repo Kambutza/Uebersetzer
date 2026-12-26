@@ -158,7 +158,19 @@ function fehlende(text, aus, von, nach) {
   }
   return tausch.slice(0, 4);
 }
+// Feste Paare, wo Wörterbuch und Dienst danebenliegen: [lb, de, fr, en], weitere Vorschläge nach dem Strich
+const FEST = [
+  ['Moien', 'Hallo|Guten Tag|Guten Morgen', 'Bonjour|Salut', 'Hello|Hi|Good morning'],
+  ['de Moien', 'der Morgen', 'le matin', 'the morning'],
+  ['Gudde Moien', 'Guten Morgen', 'Bonjour', 'Good morning'],
+];
+function festesPaar(text, von, nach) {
+  const [, kern, zeichen] = text.trim().match(/^(.*?)([.!?]*)$/su), i = l => ['lb', 'de', 'fr', 'en'].indexOf(l), k = norm(kern);
+  const f = FEST.find(z => norm(z[i(von)].split('|')[0]) === k); if (!f) return null;
+  const [t, ...alt] = f[i(nach)].split('|'); return {t: t + zeichen, alt};
+}
 async function mitKontrolle(st, von, nach, signal) {
+  const fest = festesPaar(st, von, nach); if (fest) return fest;
   await lod().catch(() => {});
   const wb = LOD && !/\s/.test(st.trim().replace(/^\S{1,4}\s/, '')) ? ausWoerterbuch(st, von, nach) : null;
   let e; try { e = await mymemory(st, von, nach, signal); } catch (f) { if (wb?.t.length && !signal?.aborted) return {t: wb.t[0], alt: wb.t.slice(1, 5)}; throw f; }
